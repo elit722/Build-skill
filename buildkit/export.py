@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from . import nbt
-from .versions import ecrire_etat, lire_etat, version
+from .versions import ecrire_etat, forme, lire_etat, version
 
 I = nbt.Int
 
@@ -54,7 +54,20 @@ def preparer(b, version_mc=None):
                 remp[cle] = remp.get(cle, 0) + int(c)
         etats.append(t)
     be = {tuple(int(q) for q in np.array(p) - b.o - lo): d for p, d in b.entites_bloc.items()}
-    return Volume(a.astype(np.int32), etats, lo + b.o, v, be, remp, b.mods).normaliser()
+    vol = Volume(a.astype(np.int32), etats, lo + b.o, v, be, remp, b.mods)
+    if v.aplatie and v.cle < (1, 16):                   # avant la 1.16, un muret garde son poteau dès qu'un bloc est posé dessus
+        bas = [i for i, e in enumerate(etats) if forme(lire_etat(e)[0]) == "wall" and lire_etat(e)[1].get("up") == "false"]
+        if bas:
+            m = np.isin(vol.a, bas)
+            m[:, :-1] &= vol.a[:, 1:] != 0
+            m[:, -1] = False
+            haut = {}
+            for i in bas:
+                n, p = lire_etat(etats[i])
+                haut[i] = len(etats)
+                etats.append(ecrire_etat(n, {**p, "up": "true"}))
+            vol.a[m] = np.array([haut[i] for i in vol.a[m]], np.int32)
+    return vol.normaliser()
 
 
 # -- écriture -------------------------------------------------------------------------------------------------------

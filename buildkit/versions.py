@@ -165,6 +165,8 @@ class Version:
         if ":" in nom:
             return etat, False
         cible, change = self._nom_ici(nom)
+        if cible == "torch" and props.get("hanging") == "true":      # une torche ne pend pas
+            cible = "glowstone"
         possibles, defaut = self.blocs[cible] or ({}, {})
         garde = {}
         for k, v in props.items():
@@ -230,6 +232,8 @@ class Version:
         poids["shape"] = poids["hinge"] if props.get("half") == "upper" else 1
         def note(c):
             return sum(poids.get(k, 1) for k, v in c[2].items() if props.get(k) == v)
+        if nom in ("sunflower", "lilac", "rose_bush", "peony", "tall_grass", "large_fern") and props.get("half") == "upper":
+            return 175, 10                             # la moitié haute ne garde pas l'espèce
         i, d, _ = max(_ids_1_12()[nom], key=lambda c: (note(c), -c[0], -c[1]))
         return i, d
 

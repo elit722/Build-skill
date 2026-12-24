@@ -160,12 +160,13 @@ def ile(b, centre, rayon, dessus, dessous, epaisseur=None, relief_haut=6., irreg
     rng = np.random.default_rng(graine)
     ox, oz = rng.normal(0, rayon * .16, 2)                                    # masse décentrée
     corps = np.clip(1 - np.hypot(X - cx - ox, Z - cz - oz) / rayon, 0, 1)
-    bas = e * .62 * corps ** .85
+    bas = e * .5 * corps ** .85
+    crocs = np.zeros(X.shape)
     for _ in range(pointes):
         t, q = rng.uniform(0, 2 * np.pi), rng.uniform(0, .68) * rayon
         px, pz, l, w = cx + q * np.cos(t), cz + q * np.sin(t), e * rng.uniform(.25, .7) * (1.1 - q / rayon), rayon * rng.uniform(.14, .3)
-        bas = bas + l * np.clip(1 - np.hypot(X - px, Z - pz) / w, 0, 1) ** 1.35
-    bas = bas + 3. * np.clip(fbm(X, 9, Z, 9, 3, graine + 2, crete=True), 0, 1) + 1.5
+        crocs = np.maximum(crocs, l * np.clip(1 - np.hypot(X - px, Z - pz) / w, 0, 1) ** 1.35)
+    bas = np.minimum(bas + crocs, e) + 3. * np.clip(fbm(X, 9, Z, 9, 3, graine + 2, crete=True), 0, 1) + 1.5
     bas = cy - bas * np.clip((1 - r) * 4, .0, 1) - 1.5
     i, k = np.nonzero(m)
     for y in range(int(bas[m].min()), int(haut[m].max()) + 1):
@@ -207,6 +208,17 @@ def arbre(b, x, y, z, hauteur=18, tronc=1.4, bois="oak_log", feuilles="oak_leave
     f = feuilles if not isinstance(feuilles, dict) else {f"{k}[persistent=true]" if k.endswith("leaves") else k: v for k, v in feuilles.items()}
     mat_f = melange(f, 5, graine) if isinstance(f, dict) else f + ("[persistent=true]" if f.endswith("leaves") else "")
     masses = []
+
+    def touffe(p, rx, ry, g):
+        """Masse de feuillage irrégulière : un cœur et des lobes décalés, jamais une boule nette."""
+        n = int(np.clip(rx * 1.6, 3, 11))
+        lobes = [ellipsoide(p, (rx * .78, ry * .8, rx * .78))]
+        for j in range(n):
+            a2, q2 = 2.399963 * j + rng.uniform(-.5, .5), rng.uniform(.45, .8)
+            s = rng.uniform(.34, .58)
+            lobes.append(ellipsoide(p + (np.cos(a2) * rx * q2, ry * rng.uniform(-.35, .55), np.sin(a2) * rx * q2), (rx * s, ry * s * 1.05, rx * s)))
+        return union(lobes, k=1).bruiter(min(rx * .3, 1.9), max(rx * .55, 3), g, 3)
+
     if forme == "conifere":
         n = max(4, int(H / 2.6))
         for i in range(n):
@@ -235,7 +247,7 @@ def arbre(b, x, y, z, hauteur=18, tronc=1.4, bois="oak_log", feuilles="oak_leave
                     bois_f.append(tube([q, q2], [.55, .5]))
                 continue
             ry = r * {"rond": .78, "etale": .42, "pleureur": .8}[forme]
-            masses.append(ellipsoide(q + (0, ry * .4, 0), (r * 1.15, ry, r * 1.15)).bruiter(r * .28, r * 1.1, graine + i))
+            masses.append(touffe(q + (0, ry * .4, 0), r * 1.2, ry * 1.1, graine + i))
             if forme == "pleureur":
                 for _ in range(9):
                     aa, rr = rng.uniform(0, 2 * np.pi), r * rng.uniform(.6, 1.15)
@@ -243,7 +255,7 @@ def arbre(b, x, y, z, hauteur=18, tronc=1.4, bois="oak_log", feuilles="oak_leave
                     masses.append(tube([s, s - (0, min(H * rng.uniform(.25, .5), s[1] - y - 2), 0)], [.75, .55]))
         if forme != "mort":
             r = H * .17 + .8
-            masses.append(ellipsoide(c[-1] + (0, r * .3, 0), (r * 1.1, r * (.8 if forme != "etale" else .4), r * 1.1)).bruiter(r * .28, r, graine + 99))
+            masses.append(touffe(c[-1] + (0, r * .3, 0), r * 1.15, r * (.85 if forme != "etale" else .45), graine + 99))
     if masses:
         fe = union(masses)
         if densite < 1:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def charger(script):
-    """Un script de build définit construire() -> Build, et peut définir EXPORT = dict(formats=..., versions=..., flottant=..., face=...)."""
+    """Un script de build définit construire() -> Build, et peut définir EXPORT = dict(formats=..., versions=..., flottant=..., face=..., coupe=...)."""
     s = importlib.util.spec_from_file_location(Path(script).stem, script)
     m = importlib.util.module_from_spec(s)
     s.loader.exec_module(m)
@@ -26,7 +26,7 @@ def fabriquer(script, sortie, versions=None, rendu=True, formats=None, taille=(1
     controler_fichiers(s, r)
     if rendu:
         from .rendu import vues
-        vues(b, d / "rendus", face=opt.get("face", 0), taille=taille)
+        vues(b, d / "rendus", face=opt.get("face", 0), taille=taille, coupe=opt.get("coupe"))
     (d / "rapport.txt").write_text(str(r) + "\n", encoding="utf-8")
     print(f"== {b.nom}\n{r}\n-> {d}")
     return b, s, r

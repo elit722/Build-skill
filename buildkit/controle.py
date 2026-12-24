@@ -146,7 +146,8 @@ def controler_build(b, flottant=False, mur_max=12, rapport=None):
     if m.any():
         etanche = _voisins(~sel(lambda n, p: n == "air" or _PLANTES.match(n)))
         bord = _voisins(np.ones(a.shape, bool))
-        fuite = m & ~((etanche["down"] | au_sol) & np.logical_and.reduce([etanche[f] | ~bord[f] for f in ("north", "south", "east", "west")]))
+        tombe = sel(lambda n, p: n in ("water", "lava") and int(p.get("level", 0)) > 0)      # nappe déjà en chute : seul le bas compte
+        fuite = m & ~(tombe & (etanche["down"] | au_sol)) & ~((etanche["down"] | au_sol) & np.logical_and.reduce([etanche[f] | ~bord[f] for f in ("north", "south", "east", "west")]))
         if fuite.any():
             r.dire("ALERTE", f"liquide à côté d'un vide, il coulera : {ou(fuite)}")
 

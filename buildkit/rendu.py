@@ -258,6 +258,10 @@ class Scene:
         self.taille = np.array(self.a.shape, float)
         self.sol = float(max(-lo[1] - b.o[1], 0)) if sol else -1.
         d = distance_transform_cdt(np.pad(self.a, 1) == 0, "chessboard")[1:-1, 1:-1, 1:-1]
+        i = np.argwhere((self.a != 0) & (d <= 1))
+        ext = np.unique(np.concatenate([i[np.lexsort((i[:, k], i[:, m]))][np.r_[0, np.flatnonzero(np.diff(np.sort(i[:, m]))) + 1]]
+                                        for k in range(3) for m in range(3) if k != m] + [i[:: max(1, len(i) // 20000)]]), axis=0)
+        self.points = np.unique((ext[:, None] + np.array([[n >> k & 1 for k in range(3)] for n in range(8)])).reshape(-1, 3), axis=0).astype(float)
         self.saut = np.minimum(d, 200).astype(np.int32)
         bx = [boites(e) if e not in ("air", "cave_air", "structure_void", "barrier", "light") else [] for e in b.etats]
         self.deb = np.cumsum([0] + [len(x) for x in bx]).astype(np.int64)
@@ -287,8 +291,14 @@ class Scene:
         d = np.cross([0, 1., 0], v) if abs(v[1]) < .999 else np.array([np.cos(az), 0, -np.sin(az)])
         d /= np.linalg.norm(d)
         h = np.cross(v, d)
-        # cadrage : les huit coins tiennent dans l'image
-        coins = np.array([[self.taille[k] * (n >> k & 1) for k in range(3)] for n in range(8)]) - c
+        # cadrage sur les blocs réels, pas sur la boîte
+        if cible is None and oeil is None:
+            q = self.points - c
+            for _ in range(2):                             # recentre l'ensemble dans l'image
+                qd, qh = q @ d, q @ h
+                q = q - d * (qd.max() + qd.min()) / 2 - h * (qh.max() + qh.min()) / 2
+            c = c + (self.points - c - q)[0]
+        coins = self.points - c
         u, w, p = coins @ d, coins @ h, coins @ v
         tx, ty = (np.arange(W) + .5) / W * 2 - 1, 1 - (np.arange(H) + .5) / H * 2
         if ortho:
@@ -328,8 +338,9 @@ VUES = {
 }
 
 
-def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0):
-    """Rend les vues de contrôle et une planche. face : azimut de la façade principale (0 = sud). Renvoie les chemins."""
+def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, coupe=None):
+    """Rend les vues de contrôle et une planche. face : azimut de la façade principale (0 = sud).
+    coupe : 'x' ou 'z', ajoute une vue de l'intérieur, build tranché en 0 sur cet axe. Renvoie les chemins."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     s, images = Scene(b), {}
@@ -347,6 +358,12 @@ def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0):
         images[n] = s.vue(taille=taille, **r)
     if silhouette:
         images["silhouette"] = s.vue(azimut=35 + face, elevation=8, taille=taille, silhouette=True)
+    if coupe:
+        c = b.calque()
+        c.etats, c.a = b.etats, b.a.copy()
+        k = "xyz".index(coupe)
+        c.a[tuple(slice(max(int(-b.o[q]), 0), None) if q == k else slice(None) for q in range(3))] = 0
+        images["coupe"] = Scene(c).vue(azimut=90 if coupe == "x" else 0, elevation=8, taille=taille)
     chemins = []
     for n, im in images.items():
         chemins.append(dossier / f"{b.nom}_{n}.jpg")

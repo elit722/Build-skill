@@ -92,19 +92,22 @@ class Mur:
         if escalier:
             self.boite(-debord + 1, v - 1, d, self.l - 2 + debord, v - 1, d, f"{escalier}[facing=int,half=top]")
 
-    def rosace(self, u, v, rayon, verre, pierre, d=0, rayons=12, epaisseur=1.05):
-        """Rose gothique : anneaux et rayons de pierre, verre entre les deux. verre : bloc ou liste (du centre au bord)."""
+    def rosace(self, u, v, rayon, verre, pierre, d=0, rayons=12, epaisseur=.95):
+        """Rose gothique : anneaux et rayons de pierre, verre entre les deux. verre : bloc ou liste (du centre au bord).
+        Tout ce qui se trouve devant (jusqu'à d = 1) est percé."""
         verres = [verre] if isinstance(verre, str) else verre
         for i in range(-rayon - 1, rayon + 2):
             for j in range(-rayon - 1, rayon + 2):
                 r, a = np.hypot(i, j), np.arctan2(j, i)
                 if r > rayon + .5:
                     continue
-                k = a * rayons / (2 * np.pi)
-                trait = abs(k - round(k)) * 2 * np.pi / rayons * r < epaisseur / 2 and r > rayon * .28
-                anneau = r > rayon - .6 or abs(r - rayon * .62) < .5 or abs(r - rayon * .26) < .5
+                k = a * rayons / (2 * np.pi) + (.5 if r > rayon * .62 else 0)          # rayons décalés d'un anneau à l'autre
+                trait = abs(k - round(k)) * 2 * np.pi / rayons * r < epaisseur / 2 and r > rayon * .3
+                anneau = r > rayon - .5 or abs(r - rayon * .62) < .42
                 e = pierre if trait or anneau else verres[min(int(r / rayon * len(verres)), len(verres) - 1)]
                 self.poser(u + i, v + j, d, e)
+                for q in range(d + 1, 2):
+                    self.poser(u + i, v + j, q, "air")
 
     def pilier(self, u, hauteur, fut, base=None, chapiteau=None, d=1, v=0):
         self.boite(u, v, d, u, v + hauteur - 1, d, fut)
@@ -230,7 +233,12 @@ def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=1.6, forme="demi", tamb
     else:
         c = r * np.sqrt(np.maximum(1 - t ** 2, 0))
     profil = ([(0, r), (tambour, r)] if tambour else []) + [(tambour + a * h + (1e-6 if tambour else 0), max(q, .3)) for a, q in zip(t, c)]
-    b.sculpter(revolution((x, y, z), profil).coque(epaisseur), mat)
+    f = revolution((x, y, z), profil)
+    if r > epaisseur + 1:                              # vide intérieur : même profil, réduit
+        k = (h - epaisseur) / h
+        dedans = [(-2, r - epaisseur)] + [(tambour + a * h * k + 1e-6, max(q - epaisseur, .01)) for a, q in zip(t, c)]
+        f = f - revolution((x, y, z), dedans)
+    b.sculpter(f, mat)
     haut = y + round(tambour + h)
     if lanternon:
         for i in range(max(2, rayon // 4)):

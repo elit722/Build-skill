@@ -386,7 +386,7 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
             n = sum(len(q) for q in g.values())
             r.dire("ERREUR", f"{v.nom} en jeu : {n} {titre} sur {total}")
             for (a, b), q in sorted(g.items(), key=lambda kv: -len(kv[1]))[:12]:
-                r.dire("INFO", f"   {len(q)} × {a} → {b}, ex. {q[0]}")
+                r.dire("INFO", f"   {len(q)} × {a} → {b}, ex. {', '.join(map(str, q[:: max(1, len(q) // 8)][:8]))}")
     libre = ~plein
     libre[:, :enterre] = False
     app = libre & (vu != t["air"]) if "air" in t else np.zeros(1, bool)
