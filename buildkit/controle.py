@@ -1,6 +1,8 @@
 """Contrôle d'un build avant livraison : fichier relu, blocs valides, supports, eau, qualité visuelle mesurable.
 
 Niveaux : ERREUR (à corriger), ALERTE (à regarder : peut être voulu), INFO."""
+import gzip
+import hashlib
 import re
 
 import numpy as np
@@ -40,9 +42,10 @@ def controler_fichiers(sorties, rapport=None):
             except BlocInconnu as x:
                 r.dire("ERREUR", f"{s['version']} : {x}")
         chemins = s["chemin"] if isinstance(s["chemin"], list) else [(s["chemin"], (0, 0, 0))]
-        ok, octets = True, 0
+        ok, octets, empreinte = True, 0, hashlib.sha256()
         for c, (x, y, z) in chemins:
             octets += c.stat().st_size
+            empreinte.update(gzip.decompress(c.read_bytes()))
             q = lire(c)
             X, Y, Z = q.taille
             att = vol.a[x:x + X, y:y + Y, z:z + Z]
@@ -55,7 +58,7 @@ def controler_fichiers(sorties, rapport=None):
             ok &= q.v is v
         r.dire("INFO" if ok else "ERREUR",
                f"{s['version']} {s['format']} : {'relu à l’identique' if ok else 'la relecture diffère du build'}, "
-               f"{len(chemins)} fichier(s), {octets / 1024:.0f} Ko, {' × '.join(map(str, vol.taille))}, {len(vol.etats) - 1} états")
+               f"{len(chemins)} fichier(s), {octets / 1024:.0f} Ko, {' × '.join(map(str, vol.taille))}, {len(vol.etats) - 1} états, empreinte {empreinte.hexdigest()[:12]}")
         h = v.y_max - v.y_min + 1
         if vol.taille[1] > h:
             r.dire("ERREUR", f"{s['version']} : {vol.taille[1]} blocs de haut, le monde n'en fait que {h}")
@@ -82,6 +85,9 @@ def controler_build(b, flottant=False, mur_max=12, rapport=None):
     bas = lo[1] + b.o[1]
     au_sol = np.zeros(a.shape, bool)                      # cellules posées sur le terrain du monde
     au_sol[:, :max(1, lo[1] + 1)] = True
+    if b.o[1] < 0 <= b.o[1] + b.dim[1] - 1:
+        z = int(-b.o[1])                                  # au niveau zéro, là où le build n'a pas de fondation
+        au_sol[:, z] |= a[:, z - 1] == 0
     if b.hors:
         r.dire("ERREUR", f"{b.hors} bloc(s) demandés hors du volume : agrandir les bornes")
 

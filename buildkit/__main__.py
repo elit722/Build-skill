@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def charger(script):
-    """Un script de build définit construire() -> Build, et peut définir EXPORT = dict(formats=..., versions=..., flottant=..., face=..., coupe=...)."""
+    """Un script de build définit construire() -> Build, et peut définir EXPORT = dict(formats=..., versions=..., flottant=..., face=..., coupe=..., mod=dict(modid=...))."""
     s = importlib.util.spec_from_file_location(Path(script).stem, script)
     m = importlib.util.module_from_spec(s)
     s.loader.exec_module(m)
@@ -24,6 +24,14 @@ def fabriquer(script, sortie, versions=None, rendu=True, formats=None, taille=(1
     s = exporter(b, d, versions or opt.get("versions") or [b.v.nom], formats or opt.get("formats", ("schem",)))
     r = controler_build(b, flottant=opt.get("flottant", False), mur_max=opt.get("mur_max", 12))
     controler_fichiers(s, r)
+    if "mod" in opt:
+        from .mod import paquet
+        for nom_v in dict.fromkeys(x["version"] for x in s):
+            if nom_v != "1.12.2":
+                fichiers, avis = paquet(b, d / nom_v / "mod", version_mc=nom_v, **opt["mod"])
+                r.dire("INFO", f"{nom_v} : paquet de mod, {len(fichiers)} fichiers")
+                for a in avis:
+                    r.dire("ALERTE", a)
     if rendu:
         from .rendu import vues
         vues(b, d / "rendus", face=opt.get("face", 0), taille=taille, coupe=opt.get("coupe"))
@@ -45,6 +53,10 @@ def main():
     q.add_argument("fichier", nargs="+")
     q.add_argument("--version")
     q.add_argument("--secondes", type=int, default=10)
+    q = c.add_parser("essayer-mod", help="génère une structure de mod dans un vrai serveur (demande MINECRAFT_EULA=true)")
+    q.add_argument("dossier", help="dossier qui contient data/")
+    q.add_argument("id", help="modid:nom")
+    q.add_argument("--version", required=True)
     q = c.add_parser("version-ajouter", help="ajoute une version de Minecraft à partir des fichiers officiels")
     q.add_argument("nom")
     q = c.add_parser("versions", help="liste les versions connues")
@@ -66,6 +78,11 @@ def main():
             print(f"== {f}\n{r}", flush=True)
             erreurs += len(r.erreurs)
         return 1 if erreurs else 0
+    if a.cmd == "essayer-mod":
+        from .serveur import essayer_mod
+        r = essayer_mod(a.dossier, a.id, a.version)
+        print(r)
+        return 1 if r.erreurs else 0
     if a.cmd == "version-ajouter":
         from .serveur import ajouter_version
         print(ajouter_version(a.nom))

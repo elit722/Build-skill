@@ -6,7 +6,7 @@ import numpy as np
 from buildkit import Build, capsule, courbe, ellipsoide, finir, melange, par_pente, sphere, tube, union, ventre_dos, voile
 from buildkit.matieres import degrade, si
 
-EXPORT = dict(formats=("schem", "litematic"), face=0, mur_max=14)
+EXPORT = dict(versions=["1.21", "1.16.5"], formats=("schem", "litematic"), face=0, mur_max=14)
 
 
 def P(*a):

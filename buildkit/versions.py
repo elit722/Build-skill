@@ -33,6 +33,8 @@ PREFERES = {
     "cherry_leaves": ["pink_wool"], "pale_oak_leaves": ["birch_leaves"], "mangrove_leaves": ["oak_leaves"],
     "copper_block": ["orange_terracotta"], "oxidized_copper": ["warped_planks", "dark_prismarine"], "weathered_copper": ["dark_prismarine"],
     "oxidized_cut_copper": ["warped_planks", "dark_prismarine"], "campfire": ["netherrack"], "snow_block": ["snow_block"],
+    "lightning_rod": ["end_rod"], "amethyst_cluster": ["end_rod"], "pointed_dripstone": ["cobblestone_wall"], "glow_lichen": ["vine"],
+    "mangrove_roots": ["oak_log"], "pink_petals": ["pink_carpet"], "decorated_pot": ["flower_pot"],
     "short_grass": ["fern"], "azalea": ["oak_leaves"], "powder_snow": ["snow_block"], "grindstone": ["chiseled_stone_bricks"], "lectern": ["bookshelf"],
 }
 

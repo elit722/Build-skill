@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       scripts:
-        description: "Scripts de build à essayer (vide : ceux du dépôt)"
+        description: "Scripts de build à essayer (vide : selon les fichiers modifiés)"
         default: ""
       versions:
-        description: "Versions à essayer, séparées par des virgules"
-        default: "1.21"
+        description: "Versions à essayer, séparées par des virgules (vide : celles du script)"
+        default: ""
 
 permissions:
   contents: read
@@ -28,9 +28,10 @@ jobs:
     timeout-minutes: 20
     outputs:
       builds: ${{ steps.liste.outputs.builds }}
-      versions: ${{ steps.liste.outputs.versions }}
+      moteur: ${{ steps.liste.outputs.moteur }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt pytest litemapy nbtlib
@@ -39,11 +40,13 @@ jobs:
         env:
           SCRIPTS: ${{ inputs.scripts }}
           VERSIONS: ${{ inputs.versions }}
+          AVANT: ${{ github.event.before }}
         run: python outils/liste_builds.py >> "$GITHUB_OUTPUT"
 
   banc:
     name: Banc d'essai en ${{ matrix.version }}
     needs: rapide
+    if: needs.rapide.outputs.moteur == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -69,6 +72,12 @@ jobs:
         run: python -m buildkit fabriquer ${{ matrix.build || 'tests/builds/banc.py' }} --versions ${{ matrix.version }} ${{ !matrix.build && '--sans-rendu' || '' }}
       - name: Essayer en jeu
         run: python -m buildkit essayer $(find sortie -name '*.schem' -o -name '*.schematic') --version ${{ matrix.version }}
+      - name: Essayer la structure de mod
+        run: |
+          for nbt in $(find sortie -path '*/mod/data/*' -name '*.nbt'); do
+            racine="${nbt%%/data/*}"; reste="${nbt#*/data/}"
+            python -m buildkit essayer-mod "$racine" "${reste%%/*}:$(basename "$nbt" .nbt)" --version ${{ matrix.version }}
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ always() && matrix.build }}
         with:

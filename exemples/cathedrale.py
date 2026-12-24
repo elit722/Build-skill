@@ -6,7 +6,7 @@ import numpy as np
 from buildkit import Build, finir, melange
 from buildkit.archi import Mur, facades, fleche, murs, profil_arc, toit, user
 
-EXPORT = dict(formats=("schem", "nbt"), face=0, mur_max=15, coupe="x")
+EXPORT = dict(versions=["1.21", "1.12.2"], formats=("schem", "nbt"), face=0, mur_max=15, coupe="x")
 
 MUR, TAILLE, SOMBRE, TOIT = "smooth_sandstone", "polished_diorite", "polished_deepslate", "deepslate_tiles"
 VITRAIL = ["blue_stained_glass", "red_stained_glass", "purple_stained_glass", "light_blue_stained_glass", "yellow_stained_glass"]

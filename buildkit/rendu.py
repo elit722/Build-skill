@@ -181,7 +181,7 @@ def _rayon(a, saut, deb, bo, verre, ox, oy, oz, dx, dy, dz, tmax):
 
 
 @njit(cache=True, parallel=True)
-def _image(a, saut, deb, bo, verre, coul, lum, O, D, soleil, fond_h, fond_b, sol, sol_c):
+def _image(a, saut, deb, bo, verre, coul, lum, O, D, soleil, fond_h, fond_b, sol, sol_c, terre):
     H, W = O.shape[:2]
     out = np.empty((H, W, 3), np.float32)
     dirs = np.array([[.0, 1., .0], [.8, .5, .3], [-.8, .5, .3], [.3, .5, -.8], [-.3, .5, .8], [.6, .3, -.6], [-.6, .3, .6]])
@@ -194,6 +194,12 @@ def _image(a, saut, deb, bo, verre, coul, lum, O, D, soleil, fond_h, fond_b, sol
             r, g, b = [fond_b[q] + (fond_h[q] - fond_b[q]) * f for q in range(3)]
             nx = ny = nz = 0.
             cr = cg = cb = -1.
+            if sol >= 0 and dy < -1e-6:                   # le terrain cache ce qui est enterré
+                ts = (sol - oy) / dy
+                if ts > 0 and (ax < 0 or ts < t - 1e-3):
+                    i, k = int(np.floor(ox + dx * ts)), int(np.floor(oz + dz * ts))
+                    if i < 0 or k < 0 or i >= terre.shape[0] or k >= terre.shape[1] or terre[i, k]:
+                        t, ax, v = ts, -2, 0
             if ax >= 0:
                 if ax == 0:
                     nx = -np.sign(dx)
@@ -203,8 +209,7 @@ def _image(a, saut, deb, bo, verre, coul, lum, O, D, soleil, fond_h, fond_b, sol
                     nz = -np.sign(dz)
                 q = 0 if ny > 0 else 2 if ny < 0 else 1
                 cr, cg, cb = coul[c, q]
-            elif sol >= 0 and dy < -1e-6 and (sol - oy) / dy > 0:
-                t = (sol - oy) / dy
+            elif ax == -2:
                 ny = 1.
                 cr, cg, cb = sol_c
             if cr >= 0:
@@ -252,11 +257,15 @@ _LUM = ("glowstone", "sea_lantern", "lantern", "torch", "shroomlight", "frogligh
 
 class Scene:
     def __init__(self, b, sol=True, teinte_sol=(118, 142, 84)):
-        from scipy.ndimage import distance_transform_cdt
+        from scipy.ndimage import distance_transform_cdt, label
         lo, hi = b.limites()
         self.a = np.ascontiguousarray(b.a[tuple(slice(l, h + 1) for l, h in zip(lo, hi))]).astype(np.int32)
         self.taille = np.array(self.a.shape, float)
         self.sol = float(max(-lo[1] - b.o[1], 0)) if sol else -1.
+        # colonnes où l'on voit le terrain : air relié au bord, juste sous le niveau du sol
+        n = int(min(max(self.sol, 1), self.a.shape[1]))
+        zone, _ = label(np.pad(self.a[:, n - 1] == 0, 1, constant_values=True))
+        self.terre = (zone == zone[0, 0])[1:-1, 1:-1]
         d = distance_transform_cdt(np.pad(self.a, 1) == 0, "chessboard")[1:-1, 1:-1, 1:-1]
         i = np.argwhere((self.a != 0) & (d <= 1))
         ext = np.unique(np.concatenate([i[np.lexsort((i[:, k], i[:, m]))][np.r_[0, np.flatnonzero(np.diff(np.sort(i[:, m]))) + 1]]
@@ -320,10 +329,10 @@ class Scene:
         if silhouette:
             sol = -1.
         im = _image(self.a, self.saut, self.deb, self.bo, self.verre, coul, self.lum, O.astype(np.float64), D.astype(np.float64), s,
-                    np.array([.50, .68, .92]), np.array([.86, .91, .96]), sol, self.sol_c)
+                    np.array([.50, .68, .92]), np.array([.86, .91, .96]), sol, self.sol_c, self.terre)
         if silhouette:
             fond = _image(np.zeros((1, 1, 1), np.int32), np.ones((1, 1, 1), np.int32), self.deb, self.bo, self.verre, coul, self.lum,
-                          O.astype(np.float64), D.astype(np.float64), s, np.array([.50, .68, .92]), np.array([.86, .91, .96]), -1., self.sol_c)
+                          O.astype(np.float64), D.astype(np.float64), s, np.array([.50, .68, .92]), np.array([.86, .91, .96]), -1., self.sol_c, self.terre)
             im = np.where(np.abs(im - fond).max(-1, keepdims=True) > 1e-4, .08, 1.)
             im = np.broadcast_to(im, fond.shape)
         im = np.clip(im, 0, 1)
@@ -363,7 +372,7 @@ def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, cou
         c.etats, c.a = b.etats, b.a.copy()
         k = "xyz".index(coupe)
         c.a[tuple(slice(max(int(-b.o[q]), 0), None) if q == k else slice(None) for q in range(3))] = 0
-        images["coupe"] = Scene(c).vue(azimut=90 if coupe == "x" else 0, elevation=8, taille=taille)
+        images["coupe"] = Scene(c, sol=False).vue(azimut=90 if coupe == "x" else 0, elevation=8, taille=taille)
     chemins = []
     for n, im in images.items():
         chemins.append(dossier / f"{b.nom}_{n}.jpg")

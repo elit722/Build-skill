@@ -338,9 +338,8 @@ def etage(b, x0, z0, x1, z1, y, mat, lampes=None, pas=6):
 def user(b, remplacements, taux=.15, noms=None, graine=0, bas=None, portee=20.):
     """Usure : remplace une part des blocs visibles, plus fort près du sol (bas = hauteur du pied). remplacements : {bloc: [usés]}."""
     from .bruit import fbm
-    nn = b.noms()
     for src, dst in remplacements.items():
-        i = np.argwhere(np.isin(nn, [src])[b.a])
+        i = np.argwhere(b.masque(src))
         if not len(i):
             continue
         x, y, z = (i + b.o).T

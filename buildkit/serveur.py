@@ -378,9 +378,21 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
     for p in np.argwhere(diff):
         a, b = rev[att[tuple(p)]], rev[vu[tuple(p)]]
         paires.setdefault((a, b), []).append(tuple(int(q) for q in p + vol.o))
+    # l'herbe à l'abri peut virer à la terre toute seule (observé à partir de la 1.21.5) : signalé, pas compté comme un défaut
+    k = ("grass_block", "dirt")
+    if k in paires:
+        couvert = np.flip(np.logical_or.accumulate(np.flip(plein, 1), 1), 1)
+        abri = [p for p in paires[k] if couvert[p[0] - vol.o[0], p[1] - vol.o[1] + 1:, p[2] - vol.o[2]].any()]
+        reste = [p for p in paires.pop(k) if p not in set(abri)]
+        if reste:
+            paires[k] = reste
+        for p in abri:
+            diff[tuple(np.array(p) - vol.o)] = False
+        if abri:
+            r.dire("ALERTE", f"{v.nom} en jeu : {len(abri)} blocs d'herbe à l'abri devenus de la terre ; préférer un autre sol sous un toit")
     noms_ = {k: q for k, q in paires.items() if nu(k[0]) != nu(k[1])}
     props = {k: q for k, q in paires.items() if nu(k[0]) == nu(k[1])}
-    total = int(plein.sum())
+    total, tenus = int(plein.sum()), int((plein & (att == vu)).sum())
     for titre, g in (("blocs perdus ou changés", noms_), ("états corrigés par le jeu", props)):
         if g:
             n = sum(len(q) for q in g.values())
@@ -396,7 +408,42 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
     for l in refus[:5]:
         r.dire("ERREUR", f"{v.nom} journal : {l[:300]}")
     if not diff.any() and not refus:
-        r.dire("INFO", f"{v.nom} en jeu : {total} blocs posés et relus à l'identique après {secondes} s ({len(cmd)} commandes, {time.time() - t0:.0f} s)")
+        r.dire("INFO", f"{v.nom} en jeu : {tenus} blocs sur {total} posés et relus à l'identique après {secondes} s ({len(cmd)} commandes, {time.time() - t0:.0f} s)")
+    return r
+
+
+def essayer_mod(dossier, ident, nom, essai="essai-serveur", cache="serveurs"):
+    """Charge le paquet comme un datapack et demande au jeu de générer la structure (`/place structure`, 1.19 et suivantes)."""
+    r, v, d = Rapport(), version(nom), Path(essai)
+    if v.cle < (1, 19):
+        r.dire("ALERTE", f"{nom} : pas de commande /place structure avant la 1.19, paquet non essayé")
+        return r
+    shutil.rmtree(d, ignore_errors=True)
+    s = Serveur(nom, d, cache)
+    s.paquet([["say rien"]])
+    shutil.copytree(Path(dossier) / "data", d / "world/datapacks/buildkit/data", dirs_exist_ok=True)
+    try:
+        s.demarrer()
+        s.dire("forceload add -112 -112 127 127")
+        s.jalon()
+        time.sleep(5)
+        s.dire(f"place structure {ident} 0 0 0")
+        s.jalon()
+        s.dire("save-all flush")
+        s.attendre(r"Saved the (game|world)", 300)
+    finally:
+        s.arreter()
+    if not any("Generated structure" in l for l in s.journal):
+        r.dire("ERREUR", f"{nom} : le jeu n'a pas généré {ident}. Journal :\n" + "\n".join(s.journal[-15:]))
+        return r
+    module, chemin = ident.split(":")
+    vol = lire(Path(dossier) / "data" / module / v.dossier_structures / f"{chemin}.nbt")
+    monde, etats = lire_monde(d / "world", v, (-112, -64, -112), (127, 200, 127))
+    plat = {"air", "bedrock", "dirt", "grass_block", "stone"}
+    compte = lambda a, e: {n: int(c) for n, c in zip(*np.unique(np.array([lire_etat(q)[0] for q in e], object)[a].astype(str), return_counts=True)) if n not in plat}
+    att, vu = compte(vol.a, vol.etats), compte(monde, etats)
+    n, m = sum(att.values()), sum(min(c, vu.get(k, 0)) for k, c in att.items())
+    r.dire("INFO" if m >= .995 * n else "ERREUR", f"{nom} en jeu : {ident} générée, {m} blocs retrouvés sur {n}")
     return r
 
 
