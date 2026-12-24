@@ -199,7 +199,7 @@ def _image(a, saut, deb, bo, verre, coul, lum, O, D, soleil, fond_h, fond_b, sol
                 if ts > 0 and (ax < 0 or ts < t - 1e-3):
                     i, k = int(np.floor(ox + dx * ts)), int(np.floor(oz + dz * ts))
                     if i < 0 or k < 0 or i >= terre.shape[0] or k >= terre.shape[1] or terre[i, k]:
-                        t, ax, v = ts, -2, 0
+                        t, ax = ts, -2
             if ax >= 0:
                 if ax == 0:
                     nx = -np.sign(dx)

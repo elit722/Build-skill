@@ -234,7 +234,7 @@ def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=2.2, forme="demi", tamb
         c = r * np.interp(t, [0, .2, .4, .6, .78, .9, 1], [1, 1.02, .97, .80, .53, .28, .03])
     else:
         c = r * np.sqrt(np.maximum(1 - t ** 2, 0))
-    profil = ([(0, r), (tambour, r)] if tambour else []) + [(tambour + a * h + (1e-6 if tambour else 0), max(q, .7)) for a, q in zip(t, c)]
+    profil = ([(0, c[0]), (tambour, c[0])] if tambour else []) + [(tambour + a * h + (1e-6 if tambour else 0), max(q, .7)) for a, q in zip(t, c)]
     f = revolution((x, y, z), profil)
     if r > epaisseur + 1:                              # vide intérieur : même profil, réduit
         k, c0 = (h - epaisseur) / h, min(c[0], r) - epaisseur

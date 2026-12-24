@@ -210,7 +210,7 @@ def litematic(vol, chemin, nom="build"):
     te = [{"id": d["id"], **pt(*q), **_compose_be(d)} for q, d in vol.be.items()]
     n = int((vol.a != 0).sum())
     vide = lambda: nbt.Liste([], 10)
-    r = {"MinecraftDataVersion": I(vol.v.data), "Version": I(7 if vol.v.cle >= (1, 20, 5) else 6 if vol.v.cle >= (1, 18) else 5), "SubVersion": I(1),
+    r = {"MinecraftDataVersion": I(data_palette(vol.v)), "Version": I(7 if vol.v.cle >= (1, 20, 5) else 6 if vol.v.cle >= (1, 18) else 5), "SubVersion": I(1),
          "Metadata": {"Name": nom, "Author": "buildkit", "Description": "", "RegionCount": I(1), "TotalBlocks": I(n), "TotalVolume": I(X * Y * Z),
                       "TimeCreated": nbt.Long(0), "TimeModified": nbt.Long(0), "EnclosingSize": pt(X, Y, Z)},
          "Regions": {nom: {"Position": pt(0, 0, 0), "Size": pt(X, Y, Z), "BlockStatePalette": [_etat_nbt(e) for e in vol.etats],
@@ -250,7 +250,7 @@ def structure(vol, dossier, nom="build", piece=48, garder_air=False):
                     if t:
                         d["nbt"] = dict(t)
                     blocs.append(d)
-                r = {"DataVersion": I(vol.v.data), "size": [I(q) for q in s.shape], "palette": [_etat_nbt(vol.etats[u]) for u in utiles],
+                r = {"DataVersion": I(data_palette(vol.v)), "size": [I(q) for q in s.shape], "palette": [_etat_nbt(vol.etats[u]) for u in utiles],
                      "blocks": blocs, "entities": nbt.Liste([], 10)}
                 c = dossier / (f"{nom}.nbt" if un else f"{nom}_{x // piece}_{y // piece}_{z // piece}.nbt")
                 c.write_bytes(nbt.ecrire(r))
@@ -303,8 +303,21 @@ def _forme(plat, X, Y, Z):
     return plat.reshape(Y, Z, X).transpose(2, 0, 1)
 
 
-def _etats_de(palette):
-    return [ecrire_etat(p["Name"].removeprefix("minecraft:"), p.get("Properties")) for p in palette]
+def etats_de(palette):
+    """États d'une palette du jeu : {Name, Properties}, ou à partir de la 26.4 {id, properties} ou simple texte."""
+    r = []
+    for p in palette:
+        if isinstance(p, str):
+            r.append(ecrire_etat(*lire_etat(p.removeprefix("minecraft:"))))
+        else:
+            n = p["Name"] if "Name" in p else p["id"]
+            r.append(ecrire_etat(n.removeprefix("minecraft:"), p.get("Properties", p.get("properties"))))
+    return r
+
+
+def data_palette(v):
+    """Numéro de données à écrire avec une palette {Name, Properties} : les jeux plus récents la convertissent en l'ouvrant."""
+    return min(v.data, version("26.1").data)
 
 
 def lire(chemin):
@@ -329,7 +342,7 @@ def lire(chemin):
     if chemin.suffix == ".litematic":
         g = next(iter(r["Regions"].values()))
         X, Y, Z = (int(g["Size"][k]) for k in "xyz")
-        etats = _etats_de(g["BlockStatePalette"])
+        etats = etats_de(g["BlockStatePalette"])
         bits = max(2, (len(etats) - 1).bit_length())
         return Volume(_forme(deballer(g["BlockStates"], bits, X * Y * Z, True), X, Y, Z), etats, [0, 0, 0], _version_de(r["MinecraftDataVersion"]))
     if chemin.suffix == ".nbt":
@@ -337,7 +350,7 @@ def lire(chemin):
         if len(r["blocks"]):
             p = np.array([[*d["pos"], d["state"]] for d in r["blocks"]])
             a[tuple(p[:, :3].T)] = p[:, 3] + 1
-        return Volume(a, ["air"] + _etats_de(r["palette"]), [0, 0, 0], _version_de(r["DataVersion"]))
+        return Volume(a, ["air"] + etats_de(r["palette"]), [0, 0, 0], _version_de(r["DataVersion"]))
     raise ValueError(f"extension non gérée : {chemin.suffix}")
 
 

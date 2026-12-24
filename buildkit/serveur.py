@@ -23,7 +23,7 @@ from numba import njit
 
 from . import nbt
 from .controle import Rapport, _PLANTES
-from .export import deballer, interieur, lire
+from .export import deballer, etats_de, interieur, lire
 from .versions import DATA, ecrire_etat, forme, lire_etat, version
 
 MANIFESTE = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
@@ -135,7 +135,7 @@ def commandes(vol, origine):
         t = _noms_1_12()
         phases_1_12 = {"torch", "wooden_door", "tallgrass", "red_flower", "yellow_flower", "double_plant", "carpet", "ladder", "vine", "snow_layer",
                        "waterlily", "spruce_door", "birch_door", "jungle_door", "acacia_door", "dark_oak_door", "iron_door", "bed", "sapling"}
-        cle = [e[1:].split(":") for e in vol.etats]
+        cle = [("0", "0") if e == "air" else e[1:].split(":") for e in vol.etats]
         noms = [f"minecraft:{t[i]} {d}" for i, d in cle]
         ph = np.array([3 if t[i] in ("water", "lava") else 2 if t[i].endswith("door") and int(d) & 8 else 1 if t[i] in phases_1_12 else 0 for i, d in cle])
     else:
@@ -162,7 +162,7 @@ def commandes(vol, origine):
 
 
 class Serveur:
-    def __init__(self, nom, dossier, cache, memoire="3G"):
+    def __init__(self, nom, dossier, cache, memoire="3G", sol=None):
         if os.environ.get("MINECRAFT_EULA", "").lower() != "true":
             raise PermissionError("Contrat de Minecraft non accepté : la personne doit l'accepter (https://aka.ms/MinecraftEULA), "
                                   "puis définir MINECRAFT_EULA=true.")
@@ -175,7 +175,8 @@ class Serveur:
             "online-mode=false", f"level-type={'FLAT' if self.v.cle < (1, 16) else 'minecraft:flat' if self.v.cle >= (1, 19) else 'flat'}",
             "generate-structures=false", "spawn-monsters=false", "spawn-animals=false", "spawn-npcs=false", "max-tick-time=-1", "view-distance=4",
             "simulation-distance=4", "server-port=25599", "server-ip=127.0.0.1", "difficulty=peaceful", "allow-nether=false", "level-name=world",
-            "pause-when-empty-seconds=-1", "enable-command-block=true", "function-permission-level=4"]) + "\n")
+            "pause-when-empty-seconds=-1", "enable-command-block=true", "function-permission-level=4",
+            *([f"generator-settings={json.dumps({'layers': [{'block': 'minecraft:' + n, 'height': h} for n, h in sol], 'biome': 'minecraft:plains'})}"] if sol else [])]) + "\n")
 
     def paquet(self, lots):
         """Écrit les fonctions du jeu qui posent le build."""
@@ -294,9 +295,7 @@ def lire_monde(dossier, v, lo, hi):
                     pal = bs.get("palette", bs.get("Palette"))
                     if pal is None:
                         continue
-                    # à partir de la 26.4, un état peut être écrit en texte
-                    noms = [ecrire_etat(*lire_etat(p)) if isinstance(p, str) else ecrire_etat(p["Name"].removeprefix("minecraft:"), p.get("Properties"))
-                            for p in pal]
+                    noms = etats_de(pal)
                     d = bs.get("data", bs.get("BlockStates"))
                     inv = np.zeros(4096, np.int32) if d is None else deballer(d, max(4, (len(pal) - 1).bit_length()), 4096, v.cle < (1, 16))
                 a = np.array([num(q) for q in noms])[inv].reshape(16, 16, 16).transpose(2, 0, 1)      # y, z, x -> x, y, z
@@ -441,7 +440,8 @@ def essayer_mod(dossier, ident, nom, essai="essai-serveur", cache="serveurs"):
         r.dire("ALERTE", f"{nom} : pas de commande /place structure avant la 1.19, paquet non essayé")
         return r
     shutil.rmtree(d, ignore_errors=True)
-    s = Serveur(nom, d, cache)
+    # sol épais, sinon les parties enterrées tomberaient sous le fond du monde plat
+    s = Serveur(nom, d, cache, sol=[("bedrock", 1), ("stone", 59), ("dirt", 3), ("grass_block", 1)])
     s.paquet([["say rien"]])
     shutil.copytree(Path(dossier) / "data", d / "world/datapacks/buildkit/data", dirs_exist_ok=True)
     try:
@@ -466,6 +466,8 @@ def essayer_mod(dossier, ident, nom, essai="essai-serveur", cache="serveurs"):
     att, vu = compte(vol.a, vol.etats), compte(monde, etats)
     n, m = sum(att.values()), sum(min(c, vu.get(k, 0)) for k, c in att.items())
     r.dire("INFO" if m >= .995 * n else "ERREUR", f"{nom} en jeu : {ident} générée, {m} blocs retrouvés sur {n}")
+    if m < .995 * n:
+        r.dire("ALERTE", "manquants : " + ", ".join(f"{k} {c - vu.get(k, 0)}" for k, c in sorted(att.items(), key=lambda q: vu.get(q[0], 0) - q[1])[:8]))
     return r
 
 

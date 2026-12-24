@@ -11,7 +11,7 @@ from buildkit import Build, BlocInconnu, VersionInconnue, finir, refleter, spher
 from buildkit import nbt  # noqa: E402
 from buildkit.__main__ import charger  # noqa: E402
 from buildkit.controle import GRAVITE, controler_build, controler_fichiers  # noqa: E402
-from buildkit.export import _dvarint, _varint, exporter, lire  # noqa: E402
+from buildkit.export import _dvarint, _varint, etats_de, exporter, lire  # noqa: E402
 from buildkit.versions import liste_versions  # noqa: E402
 
 VERSIONS = ["1.12.2", "1.13.2", "1.16.5", "1.18.2", "1.20.1", "1.21", max(liste_versions(), key=lambda n: version(n).cle)]
@@ -152,3 +152,17 @@ def test_cave_creusee_terrain_garde():
         p = [int(q) for q in m[1:7]] if m[0] == "fill" else [int(q) for q in m[1:4]] * 2
         n += (p[3] - p[0] + 1) * (p[4] - p[1] + 1) * (p[5] - p[2] + 1)
     assert n == int((b.a != 0).sum())
+
+
+def test_palettes_du_jeu():
+    """Les trois écritures d'un état dans un monde : ancienne, 26.4, et texte."""
+    assert etats_de([{"Name": "minecraft:oak_log", "Properties": {"axis": "x"}}, {"id": "minecraft:oak_log", "properties": {"axis": "x"}},
+                     {"id": "minecraft:stone"}, "minecraft:stone"]) == ["oak_log[axis=x]"] * 2 + ["stone"] * 2
+
+
+def test_structure_recente(banc, tmp_path):
+    """Une structure 26.4 garde l'ancienne palette, donc le numéro de données que le jeu sait convertir."""
+    s = exporter(banc, tmp_path, ["26.4"], ("nbt",))
+    assert not controler_fichiers(s).erreurs
+    c = s[0]["chemin"][0][0]
+    assert int(nbt.lire(c.read_bytes())[1]["DataVersion"]) == version("26.1").data

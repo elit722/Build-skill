@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from .export import lire
+from .export import lire, data_palette
 from .finition import composantes, est_plein
 from .versions import BlocInconnu, forme, lire_etat
 
@@ -55,7 +55,7 @@ def controler_fichiers(sorties, rapport=None):
                 noms = vol.etats
             table = {n: i for i, n in enumerate(dict.fromkeys([*noms, *q.etats]))}
             ok &= att.shape == q.a.shape and np.array_equal(np.array([table[n] for n in noms])[att], np.array([table[n] for n in q.etats])[q.a])
-            ok &= q.v is v
+            ok &= q.v is v or (s["format"] in ("litematic", "nbt") and q.v.data == data_palette(v))
         r.dire("INFO" if ok else "ERREUR",
                f"{s['version']} {s['format']} : {'relu à l’identique' if ok else 'la relecture diffère du build'}, "
                f"{len(chemins)} fichier(s), {octets / 1024:.0f} Ko, {' × '.join(map(str, vol.taille))}, {len(vol.etats) - 1} états, empreinte {empreinte.hexdigest()[:12]}")
