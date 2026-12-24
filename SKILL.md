@@ -25,10 +25,22 @@ Lis ensuite, dans le dépôt, le guide du sujet : ne lis que ce qui sert.
 | `references/api.md` | toujours, avant d'écrire le script |
 | `references/organique.md` | créature, statue, arbre, île, montagne, biome |
 | `references/batiments.md` | bâtiment, ville, mégastructure ; contient les repères de 28 styles |
+| `references/texturing.md` | toujours, avant de texturer |
 | `references/versions.md` | autre version que la 1.21, version inconnue du moteur, blocs de mod |
 | `references/tests-et-livraison.md` | avant de lancer GitHub Actions et de livrer |
 
-Les scripts de `exemples/` montrent le niveau attendu : `dragon.py` (créature), `ile.py` (territoire), `cathedrale.py` (bâtiment), `tour_ruinee.py` (structure de mod). Lis celui qui ressemble le plus à la demande. Reprends ses techniques, jamais sa composition.
+Les scripts de `exemples/` fixent le niveau **minimum** attendu :
+
+| Script | Sujet | Ce qu'on y apprend |
+|---|---|---|
+| `dragon_oriental.py` | créature | écailles en quinconce, crinière en mèches, tête expressive |
+| `auberge.py` | médiéval, et structure de mod | travées tirées d'un répertoire, lucarnes, vie autour du bâtiment, intérieur |
+| `chateau_japonais.py` | japonais | murailles courbes, toits relevés, tuiles faîtières |
+| `dirigeable.py` | véhicule steampunk | coque, mécanique, voilure |
+| `tour_cyberpunk.py` | mégastructure | volumes décalés, façades modulaires, néons |
+| `canyon.py` | territoire | vrais surplombs, strates, village caché |
+
+Lis celui qui ressemble le plus à la demande. Reprends ses techniques, jamais sa composition.
 
 ## Cadrer la demande
 
@@ -48,12 +60,14 @@ Sans précision : Minecraft Java **1.21**, blocs vanilla, grande taille (60 à 1
 4. **La silhouette se lit en noir.**
 5. **Pas de mur plat** de plus de 7 × 7 sans relief, sauf style qui l'exige. Trois plans : structure en saillie, mur, ouverture en retrait.
 6. **Palette limitée** : 60 % dominant, 30 % secondaire, 10 % accent, chacun décliné en 2 à 4 blocs de valeur proche. Le toit et les murs doivent contraster.
-7. **La texture suit une logique** : pente, hauteur, usure, humidité, lumière. Jamais de bruit uniforme.
+7. **La texture suit la lumière et l'usure** : une gamme par matière, posée par `nuancer`. Jamais de mélange au hasard.
 8. **Tout tient debout.** Ce qui flotte flotte exprès, et cela se voit.
 9. **Symétrie exacte ou vraie asymétrie**, pas d'entre-deux.
 10. **Aucun bloc inventé.** Le moteur refuse les identifiants et propriétés qui n'existent pas ; cherche avec `python -m buildkit blocs <motif>`.
 11. **Reproductible** : graine fixe. On corrige le script, jamais le fichier exporté.
-12. **Le dos, le dessous et le toit** comptent autant que la façade.
+12. **Trois échelles de détail** : masses (10 blocs et plus), modules (3 à 5 blocs), petits objets (1 bloc). S'il en manque une, le build paraît débutant.
+13. **Une histoire** : qui vit là, que s'est-il passé ? Étals, linge, outils, barque, réparations. `buildkit.decor` en fournit une base.
+14. **Le dos, le dessous et le toit** comptent autant que la façade.
 
 ## Travailler
 
@@ -64,22 +78,24 @@ Sans précision : Minecraft Java **1.21**, blocs vanilla, grande taille (60 à 1
    python -m buildkit fabriquer builds/<nom>.py
    ```
    Cette commande exporte, contrôle et rend les images dans `sortie/<nom>/`.
-4. **Ouvre `sortie/<nom>/rendus/<nom>_planche.jpg` et regarde vraiment.** Note de 0 à 5 : silhouette, proportions, profondeur, palette, détails, fidélité au style. Dis ce qui cloche en une phrase par défaut, corrige, relance. Compte trois passes au moins : masses, structure, détails. Tant qu'une note est sous 4, continue.
-5. Ouvre aussi une vue en grand (`_joueur`, `_trois_quarts`, `_coupe` pour un intérieur) : la planche cache les défauts proches.
+4. **Ouvre `sortie/<nom>/rendus/<nom>_planche.jpg` et regarde vraiment.** Note de 0 à 5 : silhouette, proportions, profondeur, palette, détails, fidélité au style. Dis ce qui cloche en une phrase par défaut, corrige, relance. Compte cinq passes au moins : masses, structure, détails, texture, vie. Tant qu'une note est sous 4, continue. Si des références sont fournies, compare côte à côte et nomme ce qu'elles ont de plus.
+5. Ouvre aussi des vues en grand (`_joueur`, `_coupe` pour un intérieur) et deux gros plans réglés par `plans` dans `EXPORT` : la planche cache les défauts proches.
 6. Le rapport ne doit contenir **aucune ERREUR**. Chaque ALERTE se corrige ou s'explique.
 7. **Essai en jeu** sur GitHub Actions, puis livraison : suis `references/tests-et-livraison.md`.
 
-Le rendu utilise la couleur moyenne des blocs, sans texture : juge les formes et les valeurs, pas le grain.
+Le rendu utilise les vrais modèles et textures du jeu, téléchargés au premier lancement, et la lumière des blocs. Hors réseau, il se replie sur des couleurs moyennes : juge alors les formes, pas la matière. Ces textures appartiennent à Mojang et ne vont jamais dans le dépôt.
 
 ## Pièges à éviter
 
 - Boîte avec un toit posé dessus ; sphère, cône ou cylindre laissé tel quel.
 - Cinq pierres mélangées au hasard sur tout un mur.
+- Fenêtres et travées toutes identiques : prépare un répertoire de 4 à 6 modules et tire dedans.
+- Toujours le même style ou la même palette d'un build à l'autre.
 - Détails égaux partout, sans zone de repos.
 - Tout dans la même valeur de gris : la forme disparaît.
 - Torches partout au lieu d'un éclairage intégré.
 - Minerais ou couleurs vives utilisés comme matière.
-- S'arrêter au premier rendu correct.
+- S'arrêter au premier rendu correct : « correct » est le niveau débutant.
 
 ## Livrer
 

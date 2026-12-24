@@ -13,7 +13,8 @@ from buildkit.patine import lierre, nuancer
 from buildkit.terrain import arbre, bord, grille, poser_relief, rocher, semer
 
 EXPORT = dict(versions=["1.21", "26.4"], formats=("schem",), face=20, coupe="z", enterre=True, socle=True, mur_max=14,
-              mod=dict(modid="exemple", biomes=["minecraft:plains", "minecraft:meadow", "minecraft:forest"]))
+              mod=dict(modid="exemple", biomes=["minecraft:plains", "minecraft:meadow", "minecraft:forest"]),
+              plans=dict(cour=dict(azimut=25, elevation=9, zoom=2.2)))
 
 POT, POU, BOIS = "dark_oak_log[axis=y]", "stripped_spruce_log", "spruce"
 RUISSEAU = 25

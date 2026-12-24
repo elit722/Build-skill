@@ -13,7 +13,8 @@ from buildkit.patine import lierre, nuancer
 from buildkit.sdf import Forme
 from buildkit.terrain import arbre, bord, grille, poser_relief, rocher, semer
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, socle=True, enterre=True, mur_max=14, coupe="x")
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, socle=True, enterre=True, mur_max=14, coupe="x",
+              plans=dict(porte=dict(azimut=22, elevation=14, zoom=3.2, cible=(0, 14, 16))))
 EAU = -2
 
 

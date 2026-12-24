@@ -395,6 +395,7 @@ class Scene:
         from scipy.ndimage import distance_transform_cdt, label
         from .modeles import Atlas, paves
         lo, hi = b.limites()
+        self.o = np.asarray(b.o) + lo                       # coin bas de la scène, dans le repère du build
         self.a = np.ascontiguousarray(b.a[tuple(slice(l, h + 1) for l, h in zip(lo, hi))]).astype(np.int32)
         utiles, inv = np.unique(np.r_[0, self.a.ravel()], return_inverse=True)
         self.a = np.ascontiguousarray(inv[1:].reshape(self.a.shape).astype(np.int32))
@@ -522,8 +523,9 @@ VUES = {
 }
 
 
-def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, coupe=None, socle=False, ambiance="couchant"):
+def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, coupe=None, socle=False, ambiance="couchant", plans=None):
     """Rend les vues de contrôle et une planche. face : azimut de la façade principale (0 = sud).
+    plans : {nom: réglages de vue()}, gros plans propres au build ; `oeil` et `cible` y sont dans le repère du build.
     coupe : 'x' ou 'z', ajoute une vue de l'intérieur, build tranché en 0 sur cet axe. Renvoie les chemins."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -540,6 +542,8 @@ def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, cou
         else:
             r = {**r, "azimut": r["azimut"] + face}
         images[n] = s.vue(taille=taille, **r)
+    for n, r in (plans or {}).items():
+        images[n] = s.vue(taille=taille, **{k: tuple(np.subtract(v, s.o)) if k in ("oeil", "cible") else v for k, v in r.items()})
     if ambiance:                                           # une vue d'ambiance : lumière chaude, lanternes allumées
         images[ambiance] = s.vue(azimut=face - 28, elevation=9, taille=taille, zoom=1.15, ambiance=ambiance, exposition=1.4 if ambiance == "nuit" else 1.)
     if silhouette:

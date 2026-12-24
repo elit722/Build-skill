@@ -35,7 +35,7 @@ Limites : rien n'est essayé avec un mod installé, ni avec WorldEdit lui-même.
 
 ## 3. Livrer
 
-Fichiers : le schematic de chaque version demandée, la planche de rendus, et le dossier `mod/` pour une structure.
+Fichiers : le schematic de chaque version demandée, la planche de rendus, un ou deux gros plans, et le dossier `mod/` pour une structure.
 
 Mode d'emploi à donner, adapté au cas :
 

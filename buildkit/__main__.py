@@ -35,7 +35,8 @@ def fabriquer(script, sortie, versions=None, rendu=True, formats=None, taille=(1
                     r.dire("ALERTE", a)
     if rendu:
         from .rendu import vues
-        vues(b, d / "rendus", face=opt.get("face", 0), taille=taille, coupe=opt.get("coupe"), socle=opt.get("socle", False), ambiance=opt.get("ambiance", "couchant"))
+        vues(b, d / "rendus", face=opt.get("face", 0), taille=taille, coupe=opt.get("coupe"), socle=opt.get("socle", False), ambiance=opt.get("ambiance", "couchant"),
+             plans=opt.get("plans"))
     (d / "rapport.txt").write_text(str(r) + "\n", encoding="utf-8")
     print(f"== {b.nom}\n{r}\n-> {d}")
     return b, s, r

@@ -1,6 +1,6 @@
 # Le moteur `buildkit`
 
-Sommaire : [script](#script) · [repère](#repère) · [Build](#build) · [formes](#formes-sdf) · [matières](#matières) · [architecture](#architecture) · [terrain et arbres](#terrain-et-arbres) · [finition](#finition) · [commandes](#commandes)
+Sommaire : [script](#script) · [repère](#repère) · [Build](#build) · [formes](#formes-sdf) · [matières](#matières) · [architecture](#architecture) · [terrain et arbres](#terrain-et-arbres) · [créatures](#créatures) · [texture et décor](#texture-et-décor) · [finition](#finition) · [commandes](#commandes)
 
 Le code est court et commenté : en cas de doute sur un paramètre, lis la fonction.
 
@@ -27,6 +27,9 @@ def construire():
 | `flottant` | `True` si des parties sont censées être en l'air |
 | `enterre` | `True` si le build a un sous-sol ou s'appuie contre une pente : ajoute `<nom>_enterre.schem`, où l'air extérieur est marqué |
 | `coupe` | `"x"` ou `"z"` : ajoute une vue de l'intérieur, tranché en 0 |
+| `socle` | `True` si le build apporte son propre terrain : le rendu ne pose pas d'herbe dessous |
+| `ambiance` | vue d'ambiance : `couchant` (par défaut), `nuit`, `brume`, `None` |
+| `plans` | gros plans : `dict(porte=dict(azimut=20, elevation=12, zoom=3, cible=(0, 8, 20)))` ; `cible` et `oeil` dans le repère du build |
 | `mur_max` | côté du plus grand mur nu accepté sans alerte (12) |
 | `mod` | `dict(modid=..., biomes=[...], espacement=32, separation=12)` : ajoute le paquet de structure |
 
@@ -94,7 +97,7 @@ Bruit : `from buildkit.bruit import fbm, blanc`.
 - `m.arc(u, v, largeur, hauteur, d0, d1, forme, remplir, cadre)` ; formes : `plat plein brise surbaisse outrepasse accolade triangle`
 - `m.fenetre(...)`, `m.corniche(v, mat, escalier)`, `m.rosace(u, v, rayon, verres, pierre, d)`, `m.pilier(...)`, `m.contrefort(...)`
 
-`toit(b, x0, z0, x1, z1, y, mat, forme="croupe"|"x"|"z", pente, profil, escalier, dalle, debord, releve, pignon, faitage)` ; profils : `droit chinois bombe mansarde cloche`, ou une fonction. `dome(b, x, y, z, rayon, mat, forme="demi"|"bulbe"|"pointe"|"surbaisse", tambour)`, `tour(...)`, `fleche(..., cotes=4|8|0, galbe)`, `creneaux(...)`, `creneaux_ronds(...)`, `volee(...)` (escalier droit), `vis(...)` (colimaçon), `etage(...)`, `user(b, {bloc: [usés]}, taux, bas=0)` (usure plus forte au pied).
+`toit(b, x0, z0, x1, z1, y, mat, forme="croupe"|"x"|"z", pente, profil, escalier, dalle, debord, releve, pignon, faitage, rive)` ; profils : `droit chinois bombe mansarde cloche`, ou une fonction. `rive` borde les pignons d'un bandeau avec escaliers renversés. `lucarne(b, x, y, z, face, largeur, hauteur, prof, ...)` pose une lucarne à pignon dans un toit. `dome(b, x, y, z, rayon, mat, forme="demi"|"bulbe"|"pointe"|"surbaisse", tambour)`, `tour(...)`, `fleche(..., cotes=4|8|0, galbe)`, `creneaux(...)`, `creneaux_ronds(...)`, `volee(...)` (escalier droit), `vis(...)` (colimaçon), `etage(...)`, `user(b, {bloc: [usés]}, taux, bas=0)` (usure plus forte au pied).
 
 ## Terrain et arbres
 
@@ -115,6 +118,26 @@ semer(b, {"short_grass": 5, "fern": 2, "poppy": .5}, .3)
 
 L'eau source doit être tenue de tous les côtés. Une cascade se pose en `water[level=8]` sous une première case `water[level=1]`.
 
+## Créatures
+
+`from buildkit.organique import Echine, patte`
+
+```python
+e = Echine(points, rayons)                         # ligne de force, un rayon par point ; dos=(0, 1, 0)
+b.sculpter(e.forme(bosses=.4, pas=9), e.peau(["dark_prismarine", "prismarine", "prismarine_bricks"], ventre="gres", taille=4))
+for s in e.pas(3.5):                               # le long du corps, tous les 3,5 blocs
+    b.sculpter(e.meche(s, 0, 6, couche=.9), "orange_terracotta")
+```
+
+`e.point(s, angle, hors)`, `e.normale(s, angle)`, `e.tangente(s)`, `e.rayon(s)` placent un détail : `s` est la distance le long du corps, `angle` vaut 0 au dos et ±π au ventre. `patte(hanche, coude, cheville, pied, r, doigts, griffe)` renvoie `(chair, griffes)`.
+
+## Texture et décor
+
+`from buildkit.patine import nuancer, matiere, lierre, champ_relief` : méthode dans `texturing.md`.
+`nuancer(b, sources, gamme, hauteur, relief, dessus, bruit, grain, echelle, coulures, biais, zone, bornes, graine)` se lance après les formes, avant `finir`. `matiere(gamme, champ)` donne une matière à gamme pour `sculpter`.
+
+`from buildkit import decor` : `lampadaire etal banc charrette jardiniere barque (b, x, y, z, face)`, `tonneaux table puits cheminee (b, x, y, z)`, `guirlande(b, p, q)`, et `dessin(b, x, y, z, face, [(u, v, w, état)])` pour tes propres objets.
+
 ## Finition
 
 `adoucir(b, ["stone_bricks"])` ajoute dalles et escaliers dans les marches d'une forme courbe : utile sur les petites pièces vues de près. `finir(b, miettes=12)` se met une seule fois, à la fin : retire les miettes flottantes, corrige l'herbe couverte, calcule les raccords.
@@ -127,4 +150,4 @@ python -m buildkit blocs 'copper.*stairs' --version 1.21     # noms, couleur, pr
 python -m buildkit versions
 ```
 
-Pour regarder un point précis : `from buildkit.rendu import Scene` puis `Scene(b).vue(azimut=60, elevation=15, cible=(x, y, z), distance=30)`, en cellules depuis le coin bas du build.
+Pour regarder un point précis : `from buildkit.rendu import Scene` puis `Scene(b).vue(azimut=60, elevation=15, cible=(x, y, z), distance=30)`, en cellules depuis le coin bas du build. `ambiance="nuit"` montre l'éclairage. Plus simple pour un gros plan durable : `plans` dans `EXPORT`.

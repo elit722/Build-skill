@@ -3,10 +3,13 @@
 - Pars du **plan** : axe, travées, cour, circulation. La façade en découle. Travées impaires pour une porte au centre.
 - Trois parties en hauteur : **base** lourde et sombre, **corps** rythmé, **couronnement** qui déborde.
 - Le **toit** fait la moitié de l'effet : débord d'un ou deux blocs, faîtage marqué, pente propre au style, lucarnes ou cheminées pour casser la ligne.
-- Fenêtres en retrait, avec encadrement, appui et linteau. Répète un module (`m.travees`), puis casse-le une fois.
+- Fenêtres en retrait, avec encadrement, appui et linteau. Prépare un **répertoire de 4 à 6 travées** (fenêtre, volets, croisillons, balcon, plein) et tire dedans avec une graine : voir `auberge.py` et `tour_cyberpunk.py`.
+- **Compose des volumes** : corps principal, aile, tour, appentis. Un seul rectangle, même bien décoré, reste débutant.
+- Fais varier l'épaisseur : encorbellement, bow-window, porche, contrefort, marquise. Vise 4 plans de profondeur sur la façade d'entrée.
+- Le bâtiment touche le sol : soubassement, marches, herbes au pied, chemin usé, objets de la vie courante (`buildkit.decor`).
 - Structure visible : contreforts, colonnes, pans de bois, poutres. Elle donne le rythme et la profondeur.
 - Choisis des matières qui ont escaliers, dalles et murets pour les modénatures.
-- **Contraste** : murs clairs et toit sombre, ou l'inverse. La première version de `cathedrale.py` était toute grise et illisible ; la pierre claire a tout réglé.
+- **Contraste** : murs clairs et toit sombre, ou l'inverse. Un bâtiment d'une seule valeur est illisible, même très détaillé.
 - Mégastructure : garde des **repères humains** (portes, garde-corps, lampes). Répète des modules de 3 tailles différentes.
 - Ville : hauteurs, alignements et toits variés, palette commune, un monument par quartier. Construis 5 ou 6 maisons paramétrées, puis `b.coller(..., tour=, miroir=)`.
 - Intérieur : chaque pièce a une fonction, une lumière et un passage dégagé de 2 blocs. Vérifie avec `coupe`.

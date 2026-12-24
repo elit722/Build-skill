@@ -9,7 +9,8 @@ from buildkit.patine import champ_relief
 from buildkit.sdf import Forme
 from buildkit.terrain import arbre, grille, rocher, semer
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, socle=True, mur_max=99)
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=90, socle=True, mur_max=99,
+              plans=dict(village=dict(oeil=(28, 28, -8), cible=(35, 18, 48), ouverture=65), arche=dict(azimut=100, elevation=18, zoom=1.5)))
 
 # (épaisseur, dureté, [creux, face, arête]) du bas vers le haut
 STRATES = [(5, .7, ["brown_terracotta", "mud_bricks", "packed_mud"]), (3, -.8, ["red_terracotta", "terracotta", "terracotta"]), (4, .9, ["terracotta", "cut_red_sandstone", "red_sandstone"]),

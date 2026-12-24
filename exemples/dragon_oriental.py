@@ -11,7 +11,8 @@ from buildkit.organique import Echine, patte
 from buildkit.patine import lierre, matiere, nuancer
 from buildkit.terrain import arbre, semer
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, mur_max=99)
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, mur_max=99,
+              plans=dict(tete=dict(azimut=-48, elevation=6, zoom=2.4, cible=(-2, 98, 34))))
 
 JADE = ["dark_prismarine", "dark_prismarine", "warped_planks", "warped_wart_block", "oxidized_cut_copper", "oxidized_copper", "prismarine_bricks"]
 VENTRE = ["brown_terracotta", "yellow_terracotta", "honeycomb_block", "raw_gold_block", "smooth_sandstone", "smooth_sandstone"]

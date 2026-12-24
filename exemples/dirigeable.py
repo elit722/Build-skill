@@ -9,7 +9,8 @@ from buildkit.decor import tonneaux
 from buildkit.patine import matiere, nuancer
 from buildkit.sdf import Forme
 
-EXPORT = dict(versions=["1.21"], formats=("schem", "litematic"), face=0, flottant=True, mur_max=99)
+EXPORT = dict(versions=["1.21"], formats=("schem", "litematic"), face=0, flottant=True, mur_max=99,
+              plans=dict(pont=dict(azimut=-22, elevation=14, zoom=2.4, cible=(-4, 16, 0))))
 
 LAITON = ["brown_terracotta", "yellow_terracotta", "honeycomb_block", "raw_gold_block"]
 P = lambda *a: np.array(a, float)

@@ -92,6 +92,9 @@ class Echine:
     def peau(self, ecailles, ventre=None, taille=4., ouverture=.62, plaque=3., bande=None, graine=0):
         """Écailles en quinconce : chacune va du sombre (racine) au clair (pointe). ventre : gamme des plaques ventrales, larges de `plaque`.
         ouverture : demi-angle du ventre, en radians. bande : gamme d'un liseré entre le dos et le ventre."""
+        from .patine import GAMMES
+        ecailles, ventre, bande = (GAMMES.get(g, g) if isinstance(g, str) else g for g in (ecailles, ventre, bande))
+
         def f(c):
             s, a, _ = self.coord(c)
             r = np.interp(s, self.s, self.r)

@@ -8,7 +8,8 @@ from buildkit.archi import Mur, facades, murs
 from buildkit.decor import tonneaux
 from buildkit.patine import lierre, nuancer
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=20, mur_max=99, ambiance="nuit")
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=20, mur_max=99, ambiance="nuit",
+              plans=dict(rue=dict(azimut=18, elevation=9, zoom=3.4, cible=(0, 20, 14), ambiance="nuit", exposition=1.4)))
 
 CYAN, ROSE, OR, VERT = "sea_lantern", "pearlescent_froglight", "ochre_froglight", "verdant_froglight"
 VERRE = {CYAN: "cyan_stained_glass", ROSE: "magenta_stained_glass", OR: "orange_stained_glass", VERT: "lime_stained_glass"}
