@@ -14,7 +14,7 @@ from .versions import BlocInconnu, forme, lire_etat
 GRAVITE = re.compile(r"(^|_)(sand|gravel|anvil|dragon_egg)$|concrete_powder$")
 _SOL = {"grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots", "farmland",
         "mycelium", "clay"}
-_PLANTES = re.compile(r"^(short_grass|grass|tall_grass|fern|large_fern|dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower"
+_PLANTES = re.compile(r"^(?!potted_)(short_grass|grass|tall_grass|fern|large_fern|dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower"
                       r"|lily_of_the_valley|sunflower|lilac|rose_bush|peony|sweet_berry_bush|bush|firefly_bush|torchflower|pink_petals|wildflowers"
                       r"|azalea|flowering_azalea|.*_tulip|.*_sapling|.*eyeblossom)$")
 

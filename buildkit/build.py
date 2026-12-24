@@ -102,7 +102,7 @@ class Build:
         lo = np.floor(forme.lo).astype(int) - 1
         hi = np.ceil(forme.hi).astype(int) + 1
         bas, haut = np.maximum(lo, self.o), np.minimum(hi, self.o + self.dim - 1)
-        n = 0
+        n, coupe = 0, False
         if np.any(bas > haut):
             self.hors += 1
             return 0
@@ -117,15 +117,18 @@ class Build:
                     m = c <= seuil
                     if not m.any():
                         continue
+                    for k in (0, 1, 2):                          # la forme est-elle vraiment tranchée par un bord du volume ?
+                        if forme.lo[k] < self.o[k] - 1 and (bx, by, bz)[k] == self.o[k] and k != 1:
+                            coupe = coupe or m.take(0, k).any()
+                        if forme.hi[k] > self.o[k] + self.dim[k] and f[k] == self.o[k] + self.dim[k] - 1:
+                            coupe = coupe or m.take(-1, k).any()
                     g = [(d[2:, 1:-1, 1:-1] - d[:-2, 1:-1, 1:-1])[m], (d[1:-1, 2:, 1:-1] - d[1:-1, :-2, 1:-1])[m],
                          (d[1:-1, 1:-1, 2:] - d[1:-1, 1:-1, :-2])[m]]
                     l = np.sqrt(sum(v * v for v in g)) + 1e-6
                     n += self.cellules(x[1:-1, 1:-1, 1:-1][m], y[1:-1, 1:-1, 1:-1][m], z[1:-1, 1:-1, 1:-1][m], mat, mode,
                                        c[m], tuple(v / l for v in g))
         # une forme coupée par le bord du volume est presque toujours une erreur de dimensions
-        if np.any(forme.lo < self.o - 1) or np.any(forme.hi > self.o + self.dim):
-            bords = [np.any(self.a[0]), np.any(self.a[-1]), np.any(self.a[:, -1]), np.any(self.a[:, :, 0]), np.any(self.a[:, :, -1])]
-            self.hors += int(any(bords))
+        self.hors += int(coupe)
         return n
 
     def repeindre(self, mat, noms=None, surface=True):

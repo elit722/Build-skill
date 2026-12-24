@@ -37,8 +37,8 @@ jobs:
       - run: python -m buildkit essayer sortie/banc/*/banc.schem --version "$VERSION"
       - name: Essayer une structure de mod
         run: |
-          python -m buildkit fabriquer exemples/tour_ruinee.py --versions "$VERSION" --sans-rendu
-          python -m buildkit essayer-mod "sortie/tour_ruinee/$VERSION/mod" exemple:tour_ruinee --version "$VERSION"
+          python -m buildkit fabriquer exemples/auberge.py --versions "$VERSION" --sans-rendu
+          python -m buildkit essayer-mod "sortie/auberge/$VERSION/mod" exemple:auberge --version "$VERSION"
       - name: Pousser sur une branche
         run: |
           git config user.name "github-actions[bot]"

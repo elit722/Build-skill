@@ -166,3 +166,74 @@ def test_structure_recente(banc, tmp_path):
     assert not controler_fichiers(s).erreurs
     c = s[0]["chemin"][0][0]
     assert int(nbt.lire(c.read_bytes())[1]["DataVersion"]) == version("26.1").data
+
+
+def test_nuancer_garde_la_forme():
+    from buildkit.patine import GAMMES, champ_relief, nuancer
+    b = Build("mur", (0, 20), (0, 12), (0, 6))
+    b.boite((2, 0, 2), (18, 9, 4), "stone_bricks")
+    b.boite((2, 10, 3), (18, 10, 3), "stone_brick_stairs[facing=east,half=top]")
+    avant = b.a != 0
+    r = champ_relief(b)
+    assert r[2, 9, 2] > r[10, 5, 2] + .1                                    # une arête ressort plus qu'un plein mur
+    nuancer(b, "stone_bricks", GAMMES["pierre"], hauteur=.3, coulures=.3)
+    assert ((b.a != 0) == avant).all()
+    noms = b.compter()
+    assert len(noms) >= 5
+    for x in range(2, 19):
+        e = b.lire(x, 10, 3)
+        assert "stairs" not in b.nom_en(x, 10, 3) or ("facing=east" in e and "half=top" in e)
+
+
+def test_les_gammes_existent():
+    from buildkit.patine import GAMMES
+    b = Build("gammes", (0, 1), (0, 1), (0, 1))
+    for g in GAMMES.values():
+        assert all(b.id(n) for n in g)
+
+
+def test_echine():
+    from buildkit.organique import Echine
+    e = Echine([(0, 5, -20), (4, 9, -7), (-4, 9, 7), (0, 5, 20)], [2, 4, 4, 2])
+    p, n = np.asarray(e.point(20, 0.)), np.asarray(e.normale(20, 0.))
+    assert n[1] > .7 and abs(np.linalg.norm(n) - 1) < 1e-6                  # l'angle 0 est le dos
+    f = e.forme()
+    assert f(*(p - 1.5 * n)[:, None]) < 0 < f(*(p + 1.5 * n)[:, None])
+    b = Build("ver", (-12, 12), (-2, 20), (-26, 26))
+    b.sculpter(f, e.peau(["dark_prismarine", "prismarine", "prismarine_bricks"], ventre=["sandstone", "smooth_sandstone"]))
+    assert b.hors == 0 and len(b.compter()) >= 4
+
+
+def test_decor_valide():
+    from buildkit import decor as d
+    b = Build("decor", (-30, 30), (-4, 20), (-30, 30))
+    b.boite((-30, -4, -30), (30, -1, 30), "stone")
+    for i, (f, o) in enumerate((("south", d.lampadaire), ("east", d.etal), ("north", d.banc), ("west", d.charrette))):
+        o(b, -20 + 13 * i, 0, -15, f)
+    d.table(b, -20, 0, 0)
+    d.puits(b, -5, 0, 0)
+    d.cheminee(b, 10, 0, 0, 6)
+    d.tonneaux(b, 20, 0, 0)
+    b = finir(b)
+    erreurs = [t for n, t in controler_build(b) if n == "ERREUR"]
+    assert not erreurs, erreurs
+
+
+def test_rendu_sans_textures(monkeypatch):
+    """Sans réseau, le rendu se replie sur les couleurs moyennes ; une lanterne éclaire le mur voisin la nuit."""
+    monkeypatch.setenv("BUILDKIT_TEXTURES", "0")
+    from buildkit.rendu import Scene
+    images = []
+    for lampe in ("air", "sea_lantern"):
+        b = Build("nuit", (-6, 6), (0, 8), (-6, 6))
+        b.boite((-6, 0, -2), (6, 8, -2), "white_concrete")
+        b.poser(0, 4, 1, lampe)
+        images.append(np.asarray(Scene(b).vue(azimut=0, elevation=5, taille=(160, 120), ambiance="nuit").convert("L"), float))
+    assert images[1].mean() > images[0].mean() + 3
+
+
+def test_pots_ne_sont_pas_des_plantes():
+    b = Build("pot", (0, 2), (0, 3), (0, 2))
+    b.boite((0, 0, 0), (2, 0, 2), "stone")
+    b.poser(1, 1, 1, "potted_red_tulip")
+    assert not [t for n, t in controler_build(b) if n == "ERREUR"]

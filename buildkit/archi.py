@@ -172,12 +172,13 @@ PROFILS = {
 
 
 def toit(b, x0, z0, x1, z1, y, mat, forme="croupe", pente=1., profil="droit", escalier=None, dalle=None, debord=1, releve=0.,
-         plein=False, pignon=None, faitage=None, hauteur_max=None):
+         plein=False, pignon=None, faitage=None, hauteur_max=None, rive=None):
     """Toit sur un rectangle (murs compris), posé à la hauteur y.
 
     forme : 'croupe' (4 pans), 'x' ou 'z' (2 pans, faîtage le long de cet axe). profil : voir PROFILS, ou fonction (d, D, pente).
     releve : coins relevés (blocs), pour l'Asie. pignon : matière des murs pignons (2 pans). faitage : bloc de crête.
-    escalier et dalle : variantes pour des pentes nettes."""
+    escalier et dalle : variantes pour des pentes nettes. rive : bloc du bandeau de rive (2 pans), avec escaliers renversés dessous,
+    ce qui détache le toit du mur."""
     f = PROFILS[profil] if isinstance(profil, str) else profil
     X0, Z0, X1, Z1 = x0 - debord, z0 - debord, x1 + debord, z1 + debord
     xs, zs = np.meshgrid(np.arange(X0, X1 + 1), np.arange(Z0, Z1 + 1), indexing="ij")
@@ -219,7 +220,68 @@ def toit(b, x0, z0, x1, z1, y, mat, forme="croupe", pente=1., profil="droit", es
             bout = (x in (x0, x1)) if forme == "x" else (z in (z0, z1))
             if bout and hh > 0:
                 b.boite((x, y, z), (x, y + hh - 1, z), pignon, mode="vide")
+    if rive:
+        from .finition import variante
+        er = variante(rive, "stairs", b.v.blocs)
+        bord_ = (dx == 0) if forme == "x" else (dz == 0) if forme == "z" else np.zeros_like(dx, bool)
+        for i, j in np.argwhere(bord_):
+            x, z, hh = int(xs[i, j]), int(zs[i, j]), int(H[i, j])
+            k = next((f for f in FACES if vois[f][i, j] > hh), None)
+            pied = min(int(bas[i, j]) + 1, hh)
+            b.boite((x, y + max(pied, 0), z), (x, y + hh, z), rive)
+            if k and er:
+                b.poser(x, y + hh, z, f"{er}[facing={k}]")
+                b.poser(x, y + max(pied, 0) - 1, z, f"{er}[facing={OPPOSE[k]},half=top]", True)
+            else:
+                b.poser(x, y + hh + 1, z, rive)
+        # sous l'égout : escaliers renversés le long des murs
+        if er:
+            for f, m in facades(b, x0, z0, x1, z1, y).items():
+                if (f in ("north", "south")) == (forme == "x"):
+                    for u in range(-debord + 1, m.l + debord - 1):
+                        m.poser(u, 0, 1, f"{er}[facing=int,half=top]", True)
     return y + int(H.max())
+
+
+def lucarne(b, x, y, z, face, largeur=3, hauteur=3, prof=8, mur="white_concrete", poteau="dark_oak_log", toiture="dark_oak_planks", verre="glass_pane",
+            volet="spruce_trapdoor"):
+    """Lucarne à pignon. (x, y, z) : pied du milieu de la baie, au nu de la façade de la lucarne ; elle s'enfonce de `prof` dans le toit."""
+    from .finition import variante
+    e = variante(toiture, "stairs", b.v.blocs)
+    n = largeur // 2
+    m = Mur(b, (x, y, z), face, 1)
+    for u in range(-n - 1, n + 2):
+        for d in range(0, prof):
+            for v in range(hauteur + n + 2):
+                toit_ = hauteur + n + 1 - abs(u)
+                if v > toit_ or (v == toit_ and False):
+                    continue
+                if abs(u) <= n and v < toit_ - (1 if abs(u) else 0) and d > 0:
+                    m.poser(u, v, -d, "air")
+        for v in range(hauteur + n + 1 - abs(u)):
+            m.poser(u, v, 0, poteau if abs(u) == n + 1 else mur)
+        if abs(u) == n + 1:
+            for d in range(1, prof):
+                m.boite(u, 0, -d, u, hauteur - 1, -d, mur, "vide")
+    for u in range(-n, n + 1):
+        for v in range(1, hauteur):
+            m.poser(u, v, 0, verre)
+    if volet:
+        for v in range(1, hauteur):
+            for s in (-1, 1):
+                m.poser(s * (n + 1), v, 1, f"{volet}[facing=ext,open=true,half=bottom]")
+    for d in range(-1, prof):
+        for u in range(-n - 2, n + 3):
+            v = hauteur + n + 1 - abs(u)
+            if u:
+                m.poser(u, v, -d, f"{e}[facing={'g' if u > 0 else 'dr'}]", d > 1)
+                if d == -1:
+                    m.poser(u, v - 1, -d, f"{e}[facing={'dr' if u > 0 else 'g'},half=top]", True)
+                elif abs(u) <= n + 1:
+                    m.poser(u, v - 1, -d, toiture, True)
+            else:
+                m.poser(0, v, -d, toiture, d > 1)
+                m.poser(0, v + 1, -d, variante(toiture, "slab", b.v.blocs), True)
 
 
 def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=2.2, forme="demi", tambour=0, lanternon=None):

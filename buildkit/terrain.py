@@ -137,7 +137,7 @@ def poser_relief(b, h, matiere, eau=None, bloc_eau="water", fond=None, masque=No
     gx, gz = np.gradient(hl)
     l = np.sqrt(gx ** 2 + gz ** 2 + 1)
     eau_c = None if eau is None else np.broadcast_to(np.asarray(eau, float), h.shape)
-    noye = np.zeros(h.shape, bool) if eau_c is None else np.nan_to_num(eau_c, nan=-1e9) > H
+    noye = np.zeros(h.shape, bool) if eau_c is None else np.floor(np.nan_to_num(eau_c, nan=-1e9)) > H
     for y in range(lo, min(int(H[m].max()), b.o[1] + b.dim[1] - 1) + 1):
         for cond, mat in ((~noye, matiere), (noye, lit or matiere)):
             q = m & (H >= y) & cond
