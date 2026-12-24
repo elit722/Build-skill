@@ -295,7 +295,8 @@ def lire_monde(dossier, v, lo, hi):
                     pal = bs.get("palette", bs.get("Palette"))
                     if pal is None:
                         continue
-                    noms = etats_de(pal)
+                    # à partir de la 26.4, un état par défaut est écrit sans ses propriétés
+                    noms = [v.verifier(q) if lire_etat(q)[0] in v.blocs else q for q in etats_de(pal)]
                     d = bs.get("data", bs.get("BlockStates"))
                     inv = np.zeros(4096, np.int32) if d is None else deballer(d, max(4, (len(pal) - 1).bit_length()), 4096, v.cle < (1, 16))
                 a = np.array([num(q) for q in noms])[inv].reshape(16, 16, 16).transpose(2, 0, 1)      # y, z, x -> x, y, z
