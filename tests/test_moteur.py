@@ -259,3 +259,14 @@ def test_nenuphar_pose_apres_l_eau(tmp_path):
         s = exporter(b, tmp_path, [v], ("schem",))[0]
         c = commandes(lire(s["chemin"]), (0, 0, 0))
         assert "water" in c[0] and ("lily" in c[-1])
+
+
+def test_barriere_et_trappe_ouverte_selon_la_version():
+    from buildkit.export import preparer
+    b = Build("trappe", (0, 0), (0, 0), (0, 1))
+    b.poser(0, 0, 0, "oak_fence")
+    b.poser(0, 0, 1, "oak_trapdoor[facing=south,open=true]")
+    finir(b, miettes=0)
+    for v, attendu in (("1.13.2", "south=false"), ("1.16.5", "south=true"), ("1.21", "south=true")):
+        vol = preparer(b, v)
+        assert attendu in next(e for e in vol.etats if "fence" in e and vol.etats.index(e) in vol.a)

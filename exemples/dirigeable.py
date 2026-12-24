@@ -231,11 +231,11 @@ def pont_(b):
     for x in (6, 12, 18):
         w = int(round(largeur(x)))
         q = int(np.floor(tonture(x))) + 1
-        for s, f in ((1, "south"), (-1, "north")):
+        for s in (1, -1):
             b.poser(x, q, s * (w - 1), "dark_oak_stairs[facing=%s]" % ("north" if s > 0 else "south"))
             b.boite((x, q + 1, s * (w - 1)), (x, q + 1, s * (w + 2)), "polished_blackstone_wall")
             b.poser(x, q + 1, s * (w - 2), "polished_blackstone")
-            b.poser(x, q + 1, s * (w + 3), "polished_blackstone_button[face=wall,facing=%s]" % f)
+            b.poser(x, q + 1, s * (w + 3), "chain[axis=z]")
     # barre, écoutille, tonneaux
     q = int(np.floor(tonture(2))) + 1
     for x in range(4, 8):

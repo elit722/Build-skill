@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from . import nbt
+from .build import FACES
 from .versions import ecrire_etat, forme, lire_etat, version
 
 I = nbt.Int
@@ -67,6 +68,20 @@ def preparer(b, version_mc=None):
                 haut[i] = len(etats)
                 etats.append(ecrire_etat(n, {**p, "up": "true"}))
             vol.a[m] = np.array([haut[i] for i in vol.a[m]], np.int32)
+    if v.aplatie and v.cle < (1, 14):                   # en 1.13, une barrière ne s'accroche pas au dos d'une trappe ouverte
+        lus = [lire_etat(e) for e in etats]
+        trappe = np.array([forme(q) == "trapdoor" and p.get("open") == "true" for q, p in lus])
+        barriere = [i for i, (q, _) in enumerate(lus) if forme(q) == "fence"]
+        if trappe.any() and barriere:
+            P = np.pad(trappe[vol.a], 1)
+            for x, y, z in np.argwhere(np.isin(vol.a, barriere)):
+                q, p = lire_etat(etats[vol.a[x, y, z]])
+                libre = {f: "false" for f, (dx, dz) in FACES.items() if p.get(f) == "true" and P[x + 1 + dx, y + 1, z + 1 + dz]}
+                if libre:
+                    e = ecrire_etat(q, {**p, **libre})
+                    if e not in etats:
+                        etats.append(e)
+                    vol.a[x, y, z] = etats.index(e)
     return vol.normaliser()
 
 
