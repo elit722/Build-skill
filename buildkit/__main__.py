@@ -21,7 +21,8 @@ def fabriquer(script, sortie, versions=None, rendu=True, formats=None, taille=(1
     b = m.construire()
     d = Path(sortie) / b.nom
     d.mkdir(parents=True, exist_ok=True)
-    s = exporter(b, d, versions or opt.get("versions") or [b.v.nom], formats or opt.get("formats", ("schem",)))
+    s = exporter(b, d, versions or opt.get("versions") or [b.v.nom], formats or opt.get("formats", ("schem",)),
+                 enterre=opt.get("enterre", False))
     r = controler_build(b, flottant=opt.get("flottant", False), mur_max=opt.get("mur_max", 12))
     controler_fichiers(s, r)
     if "mod" in opt:

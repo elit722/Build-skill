@@ -70,6 +70,29 @@ def preparer(b, version_mc=None):
     return vol.normaliser()
 
 
+def interieur(vol):
+    """Cellules d'air couvertes et entourées : à creuser dans le terrain. L'air extérieur est laissé de côté pour garder le relief."""
+    p = vol.a != 0
+
+    def cote(axe, sens):
+        q = np.flip(p, axe) if sens else p
+        c = np.logical_or.accumulate(q, axe)
+        return np.flip(c, axe) if sens else c
+    murs = sum(cote(a, s).astype(np.int8) for a, s in ((0, 0), (0, 1), (2, 0), (2, 1)))
+    dessus = cote(1, 1)
+    sous_sol = np.zeros(p.shape, bool)
+    sous_sol[:, :max(0, -int(vol.o[1]))] = True
+    return ~p & ((dessus & (murs >= 3)) | (sous_sol & (murs == 4)))
+
+
+def creuser_terrain(vol):
+    """Remplace l'air extérieur par structure_void : `//paste -m !structure_void` creuse l'intérieur et garde le terrain autour."""
+    m = (vol.a == 0) & ~interieur(vol)
+    vol.etats = [*vol.etats, "structure_void"]
+    vol.a = np.where(m, len(vol.etats) - 1, vol.a)
+    return vol
+
+
 # -- écriture -------------------------------------------------------------------------------------------------------
 
 def _varint(v):
@@ -235,9 +258,10 @@ def structure(vol, dossier, nom="build", piece=48, garder_air=False):
     return sortie
 
 
-def exporter(b, dossier, versions=None, formats=("schem",), garder_air=False):
+def exporter(b, dossier, versions=None, formats=("schem",), garder_air=False, enterre=False):
     """Écrit le build pour chaque version. formats : schem, litematic, nbt. En 1.12.2, schem devient .schematic.
 
+    enterre : ajoute <nom>_enterre.schem, à coller dans un relief sans le combler ni le raser (voir creuser_terrain).
     Renvoie [{version, format, chemin, volume}]."""
     r = []
     versions = [versions] if isinstance(versions, str) else versions or [b.v.nom]
@@ -252,6 +276,9 @@ def exporter(b, dossier, versions=None, formats=("schem",), garder_air=False):
                 continue
             if f == "schem":
                 c = schem(vol, d / f"{b.nom}.schem", b.nom)
+                if enterre:
+                    v2 = creuser_terrain(preparer(b, nom_v))
+                    r.append(dict(version=nom_v, format=f, chemin=schem(v2, d / f"{b.nom}_enterre.schem", b.nom), volume=v2))
             elif f == "litematic":
                 c = litematic(vol, d / f"{b.nom}.litematic", b.nom)
             elif f == "nbt":
@@ -330,4 +357,4 @@ def deballer(longs, bits, n, a_cheval):
     return (v & masque).astype(np.int32)
 
 
-__all__ = ["Volume", "exporter", "lire", "litematic", "preparer", "schem", "schematic", "structure"]
+__all__ = ["Volume", "creuser_terrain", "exporter", "interieur", "lire", "litematic", "preparer", "schem", "schematic", "structure"]

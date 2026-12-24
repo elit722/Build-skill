@@ -139,7 +139,7 @@ def profil_arc(largeur, hauteur, forme="plein"):
     elif forme == "brise":
         y = np.sqrt(np.maximum(4 - (a + 1) ** 2, 0)) / np.sqrt(3)
     elif forme == "accolade":
-        y = np.where(a < .35, .72 + .28 * (1 - a / .35) ** 1.5, .72 * np.sqrt(np.maximum(1 - ((a - .35) / .65) ** 2, 0)))
+        y = np.where(a < .35, .72 + .28 * np.maximum(1 - a / .35, 0) ** 1.5, .72 * np.sqrt(np.maximum(1 - ((a - .35) / .65) ** 2, 0)))
     elif forme == "triangle":
         y = 1 - a
     else:
@@ -202,6 +202,8 @@ def toit(b, x0, z0, x1, z1, y, mat, forme="croupe", pente=1., profil="droit", es
         # épaisseur : descend jusqu'au voisin le plus bas, pour ne laisser aucun jour
         pied = min(int(bas[i, j]) + 1, hh) if not plein else 0
         b.boite((x, y + max(pied, 0), z), (x, y + hh, z), mat)
+        if pied > 0 and sur_mur and (x in (x0, x1) or z in (z0, z1)):      # le mur monte jusqu'à la sous-face
+            b.boite((x, y, z), (x, y + pied - 1, z), pignon or mat, mode="vide")
         monte = [k for k in FACES if vois[k][i, j] > hh]
         baisse = [k for k in FACES if vois[k][i, j] < hh]
         bord_ext = d[i, j] == 0
@@ -220,7 +222,7 @@ def toit(b, x0, z0, x1, z1, y, mat, forme="croupe", pente=1., profil="droit", es
     return y + int(H.max())
 
 
-def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=1.6, forme="demi", tambour=0, lanternon=None):
+def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=2.2, forme="demi", tambour=0, lanternon=None):
     """Coupole creuse. forme : demi, bulbe (russe, moghol), pointe (persan), surbaisse. Renvoie la hauteur du sommet."""
     from .sdf import revolution
     r, h = rayon, hauteur or {"demi": rayon, "bulbe": rayon * 1.9, "pointe": rayon * 1.45, "surbaisse": rayon * .55}[forme]
@@ -232,11 +234,12 @@ def dome(b, x, y, z, rayon, mat, hauteur=None, epaisseur=1.6, forme="demi", tamb
         c = r * np.interp(t, [0, .2, .4, .6, .78, .9, 1], [1, 1.02, .97, .80, .53, .28, .03])
     else:
         c = r * np.sqrt(np.maximum(1 - t ** 2, 0))
-    profil = ([(0, r), (tambour, r)] if tambour else []) + [(tambour + a * h + (1e-6 if tambour else 0), max(q, .3)) for a, q in zip(t, c)]
+    profil = ([(0, r), (tambour, r)] if tambour else []) + [(tambour + a * h + (1e-6 if tambour else 0), max(q, .7)) for a, q in zip(t, c)]
     f = revolution((x, y, z), profil)
     if r > epaisseur + 1:                              # vide intérieur : même profil, réduit
-        k = (h - epaisseur) / h
-        dedans = [(-2, r - epaisseur)] + [(tambour + a * h * k + 1e-6, max(q - epaisseur, .01)) for a, q in zip(t, c)]
+        k, c0 = (h - epaisseur) / h, min(c[0], r) - epaisseur
+        garde = [(tambour + a * h * k + 1e-5, q - epaisseur) for a, q in zip(t, c) if q - epaisseur > .8]
+        dedans = [(-2, c0), (tambour, c0), *garde, (garde[-1][0] + 1e-5, .01)]
         f = f - revolution((x, y, z), dedans)
     b.sculpter(f, mat)
     haut = y + round(tambour + h)

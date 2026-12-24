@@ -87,7 +87,9 @@ def _gouttes(h, n, graine, erosion, depot, inertie, capacite):
 
 def eroder(h, force=1., graine=1):
     """Érosion par ruissellement : creuse des ravins et étale des éboulis."""
-    return _gouttes(np.array(h, np.float64), int(h.size * 1.2 * force), graine, .3, .3, .08, 5.)
+    from scipy.ndimage import gaussian_filter
+    e = _gouttes(np.array(h, np.float64), int(h.size * 1.2 * force), graine, .3, .3, .08, 5.)
+    return gaussian_filter(e, .9)                      # efface les aiguilles d'un bloc
 
 
 def terrasses(h, marche=4., nettete=.7):
@@ -189,7 +191,7 @@ def arbre(b, x, y, z, hauteur=18, tronc=1.4, bois="oak_log", feuilles="oak_leave
     """Arbre sur mesure : racines évasées, tronc courbe, branches vers la lumière, feuillage en masses séparées.
 
     forme : rond (chêne), etale (acacia, pin parasol), colonne (cyprès), conifere, pleureur, mort. feuilles : bloc ou {bloc: poids}."""
-    rng = np.random.default_rng(graine * 7919 + int(x) * 31 + int(z) * 17)
+    rng = np.random.default_rng((int(graine) * 7919 + int(x) * 31 + int(z) * 17) & 0xFFFFFFFF)
     H = hauteur
     ang = rng.uniform(0, 2 * np.pi)
     dev = H * penche * np.array([np.cos(ang), np.sin(ang)])
@@ -271,7 +273,7 @@ def arbre(b, x, y, z, hauteur=18, tronc=1.4, bois="oak_log", feuilles="oak_leave
 
 def rocher(b, x, y, z, rayon, mat, graine=0, aplati=.7):
     """Bloc erratique anguleux, enfoncé d'un tiers."""
-    rng = np.random.default_rng(graine)
+    rng = np.random.default_rng(int(graine) & 0xFFFFFFFF)
     f = ellipsoide((x, y + rayon * aplati * .3, z), (rayon * rng.uniform(.8, 1.2), rayon * aplati, rayon * rng.uniform(.8, 1.2)))
     b.sculpter(f.bruiter(rayon * .35, rayon * 1.1, graine, 2, crete=True), mat)
 

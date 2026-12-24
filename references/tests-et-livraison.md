@@ -40,6 +40,7 @@ Fichiers : le schematic de chaque version demandée, la planche de rendus, et le
 Mode d'emploi à donner, adapté au cas :
 
 - **WorldEdit** : copier dans `plugins/WorldEdit/schematics/` (Bukkit, Paper) ou `config/worldedit/schematics/` (Fabric, Forge), puis `//schem load <nom>` et `//paste -a`. L'option `-a` laisse le terrain en place ; sans elle, l'air du build creuse autour.
+- **Build avec sous-sol** : `-a` laisserait la cave pleine de terre. Livre plutôt `<nom>_enterre.schem` (option `enterre` de `EXPORT`), à coller avec `//paste -m !structure_void` : l'intérieur est creusé, le terrain autour reste.
 - **Litematica** : copier le `.litematic` dans `schematics/`.
 - **Point de collage** : la position du joueur devient le point (0, 0, 0) du build. Dis où il se trouve et combien de blocs descendent sous le sol.
 - **Mod** : copier `mod/data/` dans `src/main/resources/data/`, ou dans un datapack. Essai : `/place structure <modid>:<nom>`, recherche : `/locate structure <modid>:<nom>`.

@@ -23,7 +23,7 @@ from numba import njit
 
 from . import nbt
 from .controle import Rapport, _PLANTES
-from .export import deballer, lire
+from .export import deballer, interieur, lire
 from .versions import DATA, ecrire_etat, forme, lire_etat, version
 
 MANIFESTE = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
@@ -141,8 +141,15 @@ def commandes(vol, origine):
     else:
         noms = [ecrire_etat(*lire_etat(e), espace=True) for e in vol.etats]
     air = [i for i, e in enumerate(vol.etats) if e in ("air", "#0:0")]
-    r = []
     ox, oy, oz = origine
+    r, paires = [], []
+    if vol.etats and any(e.startswith("#") for e in vol.etats):
+        # 1.12.2 : une moitié de porte seule casse à la première mise à jour ; on pose chaque paire d'un trait
+        doubles = [i for i, n in enumerate(noms) if "door" in n and "trapdoor" not in n or "double_plant" in n]
+        cases = np.argwhere(np.isin(vol.a, doubles))
+        for x, y, z in cases[np.lexsort((cases[:, 1], cases[:, 2], cases[:, 0]))] if len(cases) else []:
+            paires.append(f"setblock {x + ox} {y + oy} {z + oz} {noms[vol.a[x, y, z]]}")
+        ph[doubles] = 9
     for k in range(4):
         a = np.where((ph[vol.a] == k) & ~np.isin(vol.a, air), vol.a + 1, 0).astype(np.int32)
         if a.any():
@@ -151,7 +158,7 @@ def commandes(vol, origine):
                     r.append(f"setblock {x + ox} {y + oy} {z + oz} {noms[c - 1]}")
                 else:
                     r.append(f"fill {x + ox} {y + oy} {z + oz} {x1 + ox} {y1 + oy} {z1 + oz} {noms[c - 1]}")
-    return r
+    return r + paires
 
 
 class Serveur:
@@ -287,7 +294,9 @@ def lire_monde(dossier, v, lo, hi):
                     pal = bs.get("palette", bs.get("Palette"))
                     if pal is None:
                         continue
-                    noms = [ecrire_etat(p["Name"].removeprefix("minecraft:"), p.get("Properties")) for p in pal]
+                    # à partir de la 26.4, un état peut être écrit en texte
+                    noms = [ecrire_etat(*lire_etat(p)) if isinstance(p, str) else ecrire_etat(p["Name"].removeprefix("minecraft:"), p.get("Properties"))
+                            for p in pal]
                     d = bs.get("data", bs.get("BlockStates"))
                     inv = np.zeros(4096, np.int32) if d is None else deballer(d, max(4, (len(pal) - 1).bit_length()), 4096, v.cle < (1, 16))
                 a = np.array([num(q) for q in noms])[inv].reshape(16, 16, 16).transpose(2, 0, 1)      # y, z, x -> x, y, z
@@ -311,6 +320,15 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
     """Pose `fichier` (.schem, .schematic, .litematic, .nbt) dans la version `nom` et compare le monde obtenu au fichier."""
     r = Rapport() if rapport is None else rapport
     vol = lire(fichier)
+    if "air" not in vol.etats:                                # l'air porte toujours le numéro 0
+        vol.etats, vol.a = ["air", *vol.etats], vol.a + 1
+    vol.etats = ["air" if e == "#0:0" else e for e in vol.etats]
+    vol.normaliser()
+    ignore = np.zeros(vol.taille, bool)
+    if "structure_void" in vol.etats:                         # « ne pas toucher au terrain »
+        ignore = vol.a == vol.etats.index("structure_void")
+        vol.a[ignore] = 0
+    creux = (vol.a == 0) & (~ignore if ignore.any() else interieur(vol))
     v = version(nom) if nom else vol.v
     d = Path(dossier)
     shutil.rmtree(d, ignore_errors=True)
@@ -321,13 +339,13 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
     haut = v.y_max - sol + 1
     if Y > haut:
         r.dire("ALERTE", f"{v.nom} : {Y} blocs de haut, seuls les {haut} premiers sont essayés")
-        vol.a = vol.a[:, :haut]
+        vol.a, creux = vol.a[:, :haut], creux[:, :haut]
         Y = haut
     o = np.array([-(X // 2), sol, -(Z // 2)])
     if not v.aplatie and max(X, Z) > 320:
         r.dire("ALERTE", f"{v.nom} : seul le centre (320 × 320) est essayé, les blocs lointains n'étant pas chargés")
         cx, cz = max(0, (X - 320) // 2), max(0, (Z - 320) // 2)
-        vol.a = vol.a[cx:cx + 320, :, cz:cz + 320]
+        vol.a, creux = (t[cx:cx + 320, :, cz:cz + 320] for t in (vol.a, creux))
         X, Y, Z = vol.taille
         o = np.array([-(X // 2), sol, -(Z // 2)])
     herbe = "minecraft:grass_block" if v.aplatie else "minecraft:grass 0"
@@ -336,6 +354,10 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
         for x in range(0, X, 128):
             for z in range(0, Z, 128):
                 prep.append(f"fill {o[0] + x} {sol + y} {o[2] + z} {o[0] + min(x + 128, X) - 1} {sol + y} {o[2] + min(z + 128, Z) - 1} {herbe}")
+    prof = creux.copy()
+    prof[:, enterre:] = False                                 # et l'intérieur des sous-sols, creusé dedans
+    for x, y, z, x1, y1, z1, _ in _paves(prof.astype(np.int32), 32768) if prof.any() else []:
+        prep.append(f"fill {x + o[0]} {y + o[1]} {z + o[2]} {x1 + o[0]} {y1 + o[1]} {z1 + o[2]} minecraft:air")
     cmd = commandes(vol, o)
     lots = [prep or ["say rien"]] + [cmd[i:i + 20000] for i in range(0, len(cmd), 20000)]
     t0 = time.time()
@@ -366,7 +388,7 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
         s.arreter()
     refus = [l for l in s.journal if re.search(r"Couldn't load|Failed to load function|Unknown (function|block)|Could not (set|load)|Exception", l)]
     monde, etats = lire_monde(d / "world", v, o, o + (X, Y, Z) - np.array([1, 1, 1]))
-    att_e = [_essentiel("air" if e == "#0:0" else e) for e in vol.etats]
+    att_e = [_essentiel(e) for e in vol.etats]
     vu_e = [_essentiel(e) for e in etats]
     t = {n: i for i, n in enumerate(dict.fromkeys([*att_e, *vu_e]))}
     att, vu = np.array([t[e] for e in att_e])[vol.a], np.array([t[e] for e in vu_e])[monde]
@@ -400,7 +422,7 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
             for (a, b), q in sorted(g.items(), key=lambda kv: -len(kv[1]))[:12]:
                 r.dire("INFO", f"   {len(q)} × {a} → {b}, ex. {', '.join(map(str, q[:: max(1, len(q) // 8)][:8]))}")
     libre = ~plein
-    libre[:, :enterre] = False
+    libre[:, :enterre] &= creux[:, :enterre]
     app = libre & (vu != t["air"]) if "air" in t else np.zeros(1, bool)
     if app.any():
         u, c = np.unique(vu[app], return_counts=True)

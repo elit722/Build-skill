@@ -5,22 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .export import preparer, structure
-
-
-def interieur(vol):
-    """Cellules d'air couvertes et entourées : à creuser dans le terrain. L'air extérieur est laissé de côté pour garder le relief."""
-    p = vol.a != 0
-
-    def cote(axe, sens):
-        q = np.flip(p, axe) if sens else p
-        c = np.logical_or.accumulate(q, axe)
-        return np.flip(c, axe) if sens else c
-    murs = sum(cote(a, s).astype(np.int8) for a, s in ((0, 0), (0, 1), (2, 0), (2, 1)))
-    dessus = cote(1, 1)
-    sous_sol = np.zeros(p.shape, bool)
-    sous_sol[:, :max(0, -int(vol.o[1]))] = True
-    return ~p & ((dessus & (murs >= 3)) | (sous_sol & (murs == 4)))
+from .export import interieur, preparer, structure
 
 
 def paquet(b, dossier, modid, version_mc=None, biomes=("#minecraft:is_overworld",), espacement=32, separation=12, etape="surface_structures",

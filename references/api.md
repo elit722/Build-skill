@@ -25,6 +25,7 @@ def construire():
 | `formats` | `schem`, `litematic`, `nbt` (en 1.12.2, `schem` devient `.schematic`) |
 | `face` | azimut de la façade : 0 sud, 90 est, 180 nord, 270 ouest |
 | `flottant` | `True` si des parties sont censées être en l'air |
+| `enterre` | `True` si le build a un sous-sol ou s'appuie contre une pente : ajoute `<nom>_enterre.schem`, où l'air extérieur est marqué |
 | `coupe` | `"x"` ou `"z"` : ajoute une vue de l'intérieur, tranché en 0 |
 | `mur_max` | côté du plus grand mur nu accepté sans alerte (12) |
 | `mod` | `dict(modid=..., biomes=[...], espacement=32, separation=12)` : ajoute le paquet de structure |

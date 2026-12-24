@@ -133,3 +133,22 @@ def test_finir_raccorde():
         b.poser(x, 0, 2, "oak_fence")
     finir(b)
     assert "east=true" in b.lire(0, 0, 2) and "west=false" in b.lire(0, 0, 2)
+
+
+def test_cave_creusee_terrain_garde():
+    """L'air intérieur est distinct de l'air extérieur, et les commandes d'essai couvrent chaque bloc une seule fois."""
+    from buildkit.export import creuser_terrain, preparer
+    from buildkit.serveur import commandes
+    b = Build("cave", (0, 8), (-5, 4), (0, 8))
+    b.boite((0, -5, 0), (8, 0, 8), "stone")
+    b.vide((2, -4, 2), (6, -1, 6))
+    b.boite((0, 1, 0), (0, 4, 0), "stone")
+    vol = creuser_terrain(preparer(b))
+    e = lambda x, y, z: vol.etats[vol.a[x, y + 5, z]]
+    assert e(4, -2, 4) == "air" and e(5, 3, 5) == "structure_void" and e(0, 0, 0) == "stone"
+    n = 0
+    for c in commandes(preparer(b), (0, 0, 0)):
+        m = c.split()
+        p = [int(q) for q in m[1:7]] if m[0] == "fill" else [int(q) for q in m[1:4]] * 2
+        n += (p[3] - p[0] + 1) * (p[4] - p[1] + 1) * (p[5] - p[2] + 1)
+    assert n == int((b.a != 0).sum())
