@@ -1,4 +1,6 @@
 """Passes de fin : raccords des barrières et escaliers, adoucissement des contours, nettoyage."""
+import re
+
 import numpy as np
 
 from .build import FACES, GAUCHE, OPPOSE
@@ -17,6 +19,11 @@ _FIN = ("ladder", "vine", "rail", "flower", "grass", "fern", "bush", "water", "l
         "air", "conduit", "dirt_path", "farmland", "vines", "vines_plant", "heavy_core", "spawner", "portal", "fire", "wart", "wheat", "carrots",
         "potatoes", "beetroots", "stem", "cocoa", "torchflower", "pitcher", "dragon_egg", "eyeblossom")
 
+# cubes complets dont le nom contient un mot de _FIN
+_PLEINS = {"crimson_stem", "warped_stem", "stripped_crimson_stem", "stripped_warped_stem", "nether_wart_block", "warped_wart_block", "dripstone_block",
+           "dried_kelp_block", "fire_coral_block", "dead_fire_coral_block", "beacon"}
+_CHAMPIGNONS = ("mushroom_stem", "brown_mushroom_block", "red_mushroom_block")
+
 
 def est_plein(nom):
     """Cube complet et opaque (approximation d'après le nom)."""
@@ -24,9 +31,11 @@ def est_plein(nom):
                "stripped_bamboo_block", "bamboo_planks", "bamboo_mosaic", "sea_lantern", "rooted_dirt", "redstone_lamp", "flowering_azalea_leaves",
                "crying_obsidian", "chiseled_bookshelf", "waxed_lightning_rod", "muddy_mangrove_roots"):
         return nom not in ("waxed_lightning_rod", "flowering_azalea_leaves")
-    if forme(nom) in _SANS_FACE:
+    if forme(nom) in _SANS_FACE or nom == "daylight_detector":
         return False
-    mots = set(nom.split(":")[-1].split("_"))
+    if nom in _PLEINS:
+        return True
+    mots = set(re.sub("^light_(?=blue|gray)", "", nom.split(":")[-1]).split("_"))
     return not (mots & set(_FIN)) and couleurs().get(nom, [0, 0, 0, 1.])[3] >= .95 or forme(nom) in ("glass", "stained_glass", "grate")
 
 
@@ -73,6 +82,14 @@ def raccorder(b):
 
     lie = np.array([f in LIAISON for f in formes])
     cases = np.argwhere(lie[a])
+    # un bloc de champignon perd sa peau contre un bloc de la même sorte
+    for i, j, k in np.argwhere(np.isin(noms, _CHAMPIGNONS)[a]):
+        nom, p = etat(voisin(i, j, k))
+        colle = {f: "false" for f, (dx, dy, dz) in {**{f: (x, 0, z) for f, (x, z) in FACES.items()}, "up": (0, 1, 0), "down": (0, -1, 0)}.items()
+                 if etat(voisin(i + dx, j + dy, k + dz))[0] == nom}
+        if colle:
+            a[i, j, k] = b.id(ecrire_etat(nom, {**p, **colle}))
+
     for i, j, k in cases[np.argsort(-cases[:, 1], kind="stable")]:       # du haut vers le bas : un muret dépend de celui du dessus
         c = voisin(i, j, k)
         nom, p = etat(c)

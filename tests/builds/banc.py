@@ -56,4 +56,10 @@ def construire():
     b.poser(5, 1, 18, "stone_slab[type=double]")
     b.boite((7, 1, 18), (9, 1, 18), "spruce_log[axis=x]")
     b.poser(11, 1, 18, "oak_trapdoor[facing=north,half=top,open=true]")
+    # vitres contre des cubes au nom trompeur, blocs de champignon collés
+    for i, p in enumerate(("light_gray_concrete", "light_blue_wool", "nether_wart_block", "jack_o_lantern", "oak_leaves[persistent=true]", "beacon")):
+        b.poser(-18 + 3 * i, 1, 19, p)
+        b.poser(-17 + 3 * i, 1, 19, "glass_pane")
+    b.boite((14, 1, 11), (16, 3, 13), "mushroom_stem")
+    b.boite((14, 4, 11), (17, 4, 13), "red_mushroom_block")
     return finir(b)

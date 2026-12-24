@@ -237,3 +237,14 @@ def test_pots_ne_sont_pas_des_plantes():
     b.boite((0, 0, 0), (2, 0, 2), "stone")
     b.poser(1, 1, 1, "potted_red_tulip")
     assert not [t for n, t in controler_build(b) if n == "ERREUR"]
+
+
+def test_raccords_aux_noms_trompeurs():
+    b = Build("vitres", (0, 20), (0, 3), (0, 2))
+    for i, n in enumerate(("light_gray_concrete", "nether_wart_block", "warped_stem", "oak_leaves", "jack_o_lantern", "daylight_detector")):
+        b.poser(3 * i, 0, 0, n)
+        b.poser(3 * i + 1, 0, 0, "glass_pane")
+    b.boite((18, 0, 0), (19, 0, 0), "mushroom_stem")
+    finir(b, miettes=0)
+    assert ["west=true" in b.lire(3 * i + 1, 0, 0) for i in range(6)] == [True] * 3 + [False] * 3
+    assert "east=false" in b.lire(18, 0, 0) and "west=true" in b.lire(18, 0, 0) and "west=false" in b.lire(19, 0, 0)
