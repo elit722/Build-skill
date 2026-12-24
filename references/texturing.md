@@ -17,7 +17,7 @@ Un build débutant mélange des blocs au hasard. Un build pro **peint avec la lu
 | `bruit` | grandes taches, réparations | .3 à .5 |
 | `grain` | hasard bloc par bloc | sous .4, sinon le mur bouillonne |
 
-4. **Accents d'usure**, à la main : fissures aux angles, mousse au nord et près de l'eau, `lierre` sur un ou deux pans, tuiles remplacées par plaques.
+4. **Accents d'usure**, à la main : fissures aux angles, mousse au nord et près de l'eau, `lierre` sur un ou deux pans, tuiles remplacées par plaques. Les lianes (`vine`) poussent avec le temps : préviens la personne, ou propose `/gamerule doVinesSpread false`.
 5. **Zones de repos** : un mur sur trois reste presque uni. Le détail se concentre sur l'entrée, les angles, la ligne de toit.
 
 ```python

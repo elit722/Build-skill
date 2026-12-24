@@ -426,6 +426,13 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
             diff[tuple(np.array(p) - vol.o)] = False
         if pousse:
             r.dire("INFO", f"{v.nom} en jeu : {len(pousse)} blocs de terre gagnés par l'herbe voisine")
+    # une liane qui pousse ne fait que gagner des faces ; en perdre une reste un défaut
+    faces = lambda e: {c for c, q in lire_etat(e)[1].items() if q == "true"}
+    lianes = [k for k in paires if nu(k[0]) == nu(k[1]) == "vine" and faces(k[0]) < faces(k[1])]
+    if lianes:
+        for p in (p for k in lianes for p in paires.pop(k)):
+            diff[tuple(np.array(p) - vol.o)] = False
+        r.dire("INFO", f"{v.nom} en jeu : des lianes ont poussé pendant l'essai")
     noms_ = {k: q for k, q in paires.items() if nu(k[0]) != nu(k[1])}
     props = {k: q for k, q in paires.items() if nu(k[0]) == nu(k[1])}
     total, tenus = int(plein.sum()), int((plein & (att == vu)).sum())
