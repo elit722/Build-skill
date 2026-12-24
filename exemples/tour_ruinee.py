@@ -8,7 +8,7 @@ from buildkit.archi import Mur, creneaux_ronds, fleche, tour, user, vis
 from buildkit.bruit import blanc, fbm
 from buildkit.terrain import rocher
 
-EXPORT = dict(versions=["1.21", "26.1"], formats=("schem",), face=0, coupe="x", enterre=True,
+EXPORT = dict(versions=["1.21", "26.4"], formats=("schem",), face=0, coupe="x", enterre=True,
               mod=dict(modid="exemple", biomes=["#minecraft:is_forest", "minecraft:plains"], espacement=28, separation=10))
 
 R, H = 11, 34

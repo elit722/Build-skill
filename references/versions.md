@@ -14,6 +14,7 @@ Défaut : **1.21**. Le moteur connaît toutes les versions finales de Java Editi
 | 1.13 à 1.20.2 | `.schem` v2 | 256 blocs de haut avant la 1.18, 384 ensuite |
 | 1.20.4 et suivantes | `.schem` v3 | WorldEdit 7.3 ou plus récent |
 | toutes sauf 1.12.2 | `.litematic`, `.nbt` | `data/<modid>/structures/` avant la 1.21, `structure/` ensuite |
+| 26.4 et suivantes | `.nbt`, `.litematic` | écrits avec le numéro de données de la 26.1, que le jeu convertit : la 26.4 a changé la façon d'écrire un état |
 | 1.19 et suivantes | paquet de mod | fichiers de génération complets |
 
 Une dalle de pierre `stone_slab` est la dalle lisse avant la 1.14 : normal si elle apparaît sous ce nom.
