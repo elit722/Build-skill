@@ -248,3 +248,14 @@ def test_raccords_aux_noms_trompeurs():
     finir(b, miettes=0)
     assert ["west=true" in b.lire(3 * i + 1, 0, 0) for i in range(6)] == [True] * 3 + [False] * 3
     assert "east=false" in b.lire(18, 0, 0) and "west=true" in b.lire(18, 0, 0) and "west=false" in b.lire(19, 0, 0)
+
+
+def test_nenuphar_pose_apres_l_eau(tmp_path):
+    from buildkit.serveur import commandes
+    b = Build("mare", (0, 2), (0, 1), (0, 2))
+    b.boite((0, 0, 0), (2, 0, 2), "water")
+    b.poser(1, 1, 1, "lily_pad")
+    for v in ("1.12.2", "1.21"):
+        s = exporter(b, tmp_path, [v], ("schem",))[0]
+        c = commandes(lire(s["chemin"]), (0, 0, 0))
+        assert "water" in c[0] and ("lily" in c[-1])

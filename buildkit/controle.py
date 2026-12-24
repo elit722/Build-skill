@@ -143,6 +143,12 @@ def controler_build(b, flottant=False, mur_max=12, rapport=None):
         m = sel(lambda n, p: (n == "ladder" or n.endswith("wall_torch") or forme(n) == "wall_sign") and p.get("facing") == face) & ~va[OPPOSE[face]]
         if m.any():
             r.dire("ERREUR", f"échelles, torches ou panneaux muraux sans mur derrière : {ou(m)}")
+        m = sel(lambda n, p: (n == "lever" or n.endswith("_button")) and p.get("face") == "wall" and p.get("facing") == face) & ~va[OPPOSE[face]]
+        if m.any():
+            r.dire("ERREUR", f"leviers ou boutons sans mur derrière : {ou(m)}")
+    m = sel(lambda n, p: n == "lily_pad") & ~_voisins(sel(lambda n, p: n in ("water", "ice", "frosted_ice")))["down"]
+    if m.any():
+        r.dire("ERREUR", f"nénuphars hors de l'eau : {ou(m)}")
     m = sel(lambda n, p: n.endswith("leaves") and p.get("persistent") == "false")
     if m.any():
         r.dire("ERREUR", f"feuilles non persistantes, elles disparaîtraient : {ou(m)}")

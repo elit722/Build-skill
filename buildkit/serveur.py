@@ -113,13 +113,15 @@ def _paves(a, limite):
 
 
 def _phase(etat):
-    """Ordre de pose : le solide, puis ce qui s'accroche, puis les moitiés hautes, puis les liquides."""
+    """Ordre de pose : le solide, puis ce qui s'accroche, puis les moitiés hautes, puis les liquides, puis ce qui flotte dessus."""
     n, p = lire_etat(etat)
     f = forme(n)
+    if n == "lily_pad":
+        return 4
     if n in ("water", "lava"):
         return 3
     accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "wall_sign", "sign", "sapling", "lantern", "bed", "banner", "candle") \
-        or _PLANTES.match(n) or n in ("ladder", "vine", "snow", "sugar_cane", "lily_pad", "glow_lichen") or n.endswith(("rail", "vines", "vines_plant"))
+        or _PLANTES.match(n) or n in ("ladder", "vine", "snow", "sugar_cane", "glow_lichen") or n.endswith(("rail", "vines", "vines_plant"))
     return (2 if p.get("half") == "upper" or p.get("part") == "head" else 1) if accroche else 0
 
 
@@ -137,7 +139,7 @@ def commandes(vol, origine):
                        "waterlily", "spruce_door", "birch_door", "jungle_door", "acacia_door", "dark_oak_door", "iron_door", "bed", "sapling"}
         cle = [("0", "0") if e == "air" else e[1:].split(":") for e in vol.etats]
         noms = [f"minecraft:{t[i]} {d}" for i, d in cle]
-        ph = np.array([3 if t[i] in ("water", "lava") else 2 if t[i].endswith("door") and int(d) & 8 else 1 if t[i] in phases_1_12 else 0 for i, d in cle])
+        ph = np.array([4 if t[i] == "waterlily" else 3 if t[i] in ("water", "lava") else 2 if t[i].endswith("door") and int(d) & 8 else 1 if t[i] in phases_1_12 else 0 for i, d in cle])
     else:
         noms = [ecrire_etat(*lire_etat(e), espace=True) for e in vol.etats]
     air = [i for i, e in enumerate(vol.etats) if e in ("air", "#0:0")]
@@ -150,7 +152,7 @@ def commandes(vol, origine):
         for x, y, z in cases[np.lexsort((cases[:, 1], cases[:, 2], cases[:, 0]))] if len(cases) else []:
             paires.append(f"setblock {x + ox} {y + oy} {z + oz} {noms[vol.a[x, y, z]]}")
         ph[doubles] = 9
-    for k in range(4):
+    for k in range(5):
         a = np.where((ph[vol.a] == k) & ~np.isin(vol.a, air), vol.a + 1, 0).astype(np.int32)
         if a.any():
             for x, y, z, x1, y1, z1, c in _paves(a, 32768):
@@ -412,6 +414,18 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
             diff[tuple(np.array(p) - vol.o)] = False
         if abri:
             r.dire("ALERTE", f"{v.nom} en jeu : {len(abri)} blocs d'herbe à l'abri devenus de la terre ; préférer un autre sol sous un toit")
+    # l'herbe gagne la terre à l'air libre voisine : même traitement
+    k = ("dirt", "grass_block")
+    if k in paires and "grass_block" in t:
+        gz = np.pad(att == t["grass_block"], 4)
+        pousse = [p for p in paires[k] if (lambda i, j, l: gz[i - 1:i + 2, j - 1:j + 4, l - 1:l + 2].any())(*(int(p[q] - vol.o[q]) + 4 for q in range(3)))]
+        reste = [p for p in paires.pop(k) if p not in set(pousse)]
+        if reste:
+            paires[k] = reste
+        for p in pousse:
+            diff[tuple(np.array(p) - vol.o)] = False
+        if pousse:
+            r.dire("INFO", f"{v.nom} en jeu : {len(pousse)} blocs de terre gagnés par l'herbe voisine")
     noms_ = {k: q for k, q in paires.items() if nu(k[0]) != nu(k[1])}
     props = {k: q for k, q in paires.items() if nu(k[0]) == nu(k[1])}
     total, tenus = int(plein.sum()), int((plein & (att == vu)).sum())

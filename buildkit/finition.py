@@ -74,6 +74,8 @@ def raccorder(b):
             return not n.endswith(("shulker_box", "pumpkin", "melon"))
         if g == "stairs":
             return p["facing"] == OPPOSE[face] and not p["shape"].startswith("outer")
+        if g == "trapdoor" and p["open"] == "true" and p["facing"] == face:         # trappe ouverte, dos plein contre nous
+            return True
         if g == "fence_gate":
             return f in ("fence", "wall") and face not in (p["facing"], OPPOSE[p["facing"]])
         if f == "fence":

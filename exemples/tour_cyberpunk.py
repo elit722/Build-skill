@@ -112,7 +112,7 @@ def logement(m, i):
     elif s == 5:                                                        # panneau technique
         m.boite(1, 1, 0, l - 2, 3, 0, "copper_grate" if i % 2 else "deepslate_tiles")
         m.boite(2, 0, 1, 2, 4, 1, "waxed_copper_block")
-        m.poser(1, 2, 1, "lever[face=wall,facing=ext]")
+        m.poser(1, 2, 1, "lightning_rod[facing=ext]")
     else:
         m.boite(1, 0, 1, l - 2, 0, 1, "polished_deepslate_stairs[facing=int]")
 
