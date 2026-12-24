@@ -1,0 +1,449 @@
+"""Essai en jeu : pose le fichier livré dans un vrai serveur Minecraft, laisse tourner, sauvegarde, puis relit le monde.
+
+Pensé pour GitHub Actions. Le contrat de Minecraft (https://aka.ms/MinecraftEULA) doit être accepté par la personne :
+rien ne démarre sans MINECRAFT_EULA=true."""
+import gzip
+import hashlib
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import time
+import urllib.request
+import zipfile
+import zlib
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from numba import njit
+
+from . import nbt
+from .controle import Rapport, _PLANTES
+from .export import deballer, lire
+from .versions import DATA, ecrire_etat, forme, lire_etat, version
+
+MANIFESTE = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+# propriétés recalculées en continu par le jeu, sans effet sur l'aspect
+IGNOREES = {"distance", "snowy", "powered", "power", "age", "stage", "level", "lit", "triggered", "moisture", "has_bottle_0", "has_bottle_1",
+            "has_bottle_2", "occupied", "natural", "tip"}
+
+
+def _json(url):
+    with urllib.request.urlopen(url, timeout=60) as r:
+        return json.load(r)
+
+
+@lru_cache(None)
+def fiche(nom):
+    v = {x["id"]: x for x in _json(MANIFESTE)["versions"]}
+    if nom not in v:
+        raise ValueError(f"version {nom} absente du catalogue de Mojang")
+    return _json(v[nom]["url"])
+
+
+def telecharger(nom, quoi, dossier):
+    """quoi : 'server' ou 'client'. Vérifie l'empreinte."""
+    d = fiche(nom)["downloads"][quoi]
+    f = Path(dossier) / f"{quoi}-{nom}.jar"
+    if not f.exists() or hashlib.sha1(f.read_bytes()).hexdigest() != d["sha1"]:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(d["url"], timeout=300) as r, open(f, "wb") as s:
+            shutil.copyfileobj(r, s)
+        if hashlib.sha1(f.read_bytes()).hexdigest() != d["sha1"]:
+            f.unlink()
+            raise OSError(f"téléchargement corrompu : {d['url']}")
+    return f
+
+
+def java(nom):
+    """Exécutable Java adapté à la version : JAVA_HOME_<n>_X64 sur les machines de GitHub, sinon `java`."""
+    veut = fiche(nom).get("javaVersion", {}).get("majorVersion", 8)
+    dispo = {int(m[1]): v for k, v in os.environ.items() if (m := re.fullmatch(r"JAVA_HOME_(\d+)_(X64|ARM64|arm64)", k))}
+    for n in sorted(dispo):
+        if n >= veut:
+            return str(Path(dispo[n]) / "bin" / "java")
+    return "java"
+
+
+@njit(cache=True)
+def _paves(a, limite):
+    """Regroupe les cellules identiques en pavés, pour poser vite."""
+    X, Y, Z = a.shape
+    vu = np.zeros(a.shape, np.bool_)
+    out = []
+    for y in range(Y):
+        for z in range(Z):
+            for x in range(X):
+                c = a[x, y, z]
+                if c == 0 or vu[x, y, z]:
+                    continue
+                x1 = x
+                while x1 + 1 < X and a[x1 + 1, y, z] == c and not vu[x1 + 1, y, z]:
+                    x1 += 1
+                z1 = z
+                while z1 + 1 < Z and (x1 - x + 1) * (z1 - z + 2) <= limite:
+                    ok = True
+                    for i in range(x, x1 + 1):
+                        if a[i, y, z1 + 1] != c or vu[i, y, z1 + 1]:
+                            ok = False
+                            break
+                    if not ok:
+                        break
+                    z1 += 1
+                y1 = y
+                while y1 + 1 < Y and (x1 - x + 1) * (z1 - z + 1) * (y1 - y + 2) <= limite:
+                    ok = True
+                    for i in range(x, x1 + 1):
+                        for k in range(z, z1 + 1):
+                            if a[i, y1 + 1, k] != c or vu[i, y1 + 1, k]:
+                                ok = False
+                                break
+                        if not ok:
+                            break
+                    if not ok:
+                        break
+                    y1 += 1
+                vu[x:x1 + 1, y:y1 + 1, z:z1 + 1] = True
+                out.append((x, y, z, x1, y1, z1, c))
+    return out
+
+
+def _phase(etat):
+    """Ordre de pose : le solide, puis ce qui s'accroche, puis les moitiés hautes, puis les liquides."""
+    n, p = lire_etat(etat)
+    f = forme(n)
+    if n in ("water", "lava"):
+        return 3
+    accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "wall_sign", "sign", "sapling", "lantern", "bed", "banner", "candle") \
+        or _PLANTES.match(n) or n in ("ladder", "vine", "snow", "sugar_cane", "lily_pad", "glow_lichen") or n.endswith(("rail", "vines", "vines_plant"))
+    return (2 if p.get("half") == "upper" or p.get("part") == "head" else 1) if accroche else 0
+
+
+@lru_cache(None)
+def _noms_1_12():
+    return json.loads(gzip.decompress((DATA / "noms_1_12.json.gz").read_bytes()))
+
+
+def commandes(vol, origine):
+    """Commandes fill/setblock qui reproduisent le volume."""
+    ph = np.array([0 if e.startswith("#") else _phase(e) for e in vol.etats])
+    if any(e.startswith("#") for e in vol.etats):
+        t = _noms_1_12()
+        phases_1_12 = {"torch", "wooden_door", "tallgrass", "red_flower", "yellow_flower", "double_plant", "carpet", "ladder", "vine", "snow_layer",
+                       "waterlily", "spruce_door", "birch_door", "jungle_door", "acacia_door", "dark_oak_door", "iron_door", "bed", "sapling"}
+        cle = [e[1:].split(":") for e in vol.etats]
+        noms = [f"minecraft:{t[i]} {d}" for i, d in cle]
+        ph = np.array([3 if t[i] in ("water", "lava") else 2 if t[i].endswith("door") and int(d) & 8 else 1 if t[i] in phases_1_12 else 0 for i, d in cle])
+    else:
+        noms = [ecrire_etat(*lire_etat(e), espace=True) for e in vol.etats]
+    air = [i for i, e in enumerate(vol.etats) if e in ("air", "#0:0")]
+    r = []
+    ox, oy, oz = origine
+    for k in range(4):
+        a = np.where((ph[vol.a] == k) & ~np.isin(vol.a, air), vol.a + 1, 0).astype(np.int32)
+        if a.any():
+            for x, y, z, x1, y1, z1, c in _paves(a, 32768):
+                if (x, y, z) == (x1, y1, z1):
+                    r.append(f"setblock {x + ox} {y + oy} {z + oz} {noms[c - 1]}")
+                else:
+                    r.append(f"fill {x + ox} {y + oy} {z + oz} {x1 + ox} {y1 + oy} {z1 + oz} {noms[c - 1]}")
+    return r
+
+
+class Serveur:
+    def __init__(self, nom, dossier, cache, memoire="3G"):
+        if os.environ.get("MINECRAFT_EULA", "").lower() != "true":
+            raise PermissionError("Contrat de Minecraft non accepté : la personne doit l'accepter (https://aka.ms/MinecraftEULA), "
+                                  "puis définir MINECRAFT_EULA=true.")
+        self.v, self.d = version(nom), Path(dossier)
+        self.jar = telecharger(nom, "server", cache).resolve()
+        self.mem = memoire
+        self.d.mkdir(parents=True, exist_ok=True)
+        (self.d / "eula.txt").write_text("eula=true\n")
+        (self.d / "server.properties").write_text("\n".join([
+            "online-mode=false", f"level-type={'FLAT' if self.v.cle < (1, 16) else 'minecraft:flat' if self.v.cle >= (1, 19) else 'flat'}",
+            "generate-structures=false", "spawn-monsters=false", "spawn-animals=false", "spawn-npcs=false", "max-tick-time=-1", "view-distance=4",
+            "simulation-distance=4", "server-port=25599", "server-ip=127.0.0.1", "difficulty=peaceful", "allow-nether=false", "level-name=world",
+            "pause-when-empty-seconds=-1", "enable-command-block=true", "function-permission-level=4"]) + "\n")
+
+    def paquet(self, lots):
+        """Écrit les fonctions du jeu qui posent le build."""
+        if self.v.aplatie:
+            racine = self.d / "world/datapacks/buildkit"
+            f = racine / f"data/buildkit/{self.v.dossier_fonctions}"
+            f.mkdir(parents=True, exist_ok=True)
+            n = [4, 0]
+            with zipfile.ZipFile(self.jar) as z:
+                if "version.json" in z.namelist():
+                    p = json.loads(z.read("version.json")).get("pack_version", 4)
+                    n = [p, 0] if isinstance(p, int) else [p.get("data", p.get("data_major", 4)), p.get("data_minor", 0)]
+            meta = {"description": "buildkit", "pack_format": n[0]}
+            if self.v.cle >= (1, 21, 9):
+                meta = {"description": "buildkit", "min_format": n, "max_format": n}
+            (racine / "pack.mcmeta").write_text(json.dumps({"pack": meta}))
+        else:
+            f = self.d / "world/data/functions/buildkit"
+            f.mkdir(parents=True, exist_ok=True)
+        for i, l in enumerate(lots):
+            (f / f"p{i}.mcfunction").write_text("\n".join(l) + "\n")
+
+    def demarrer(self, delai=240):
+        self.p = subprocess.Popen([java(self.v.nom), f"-Xmx{self.mem}", "-jar", str(self.jar), "nogui"], cwd=self.d, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1)
+        self.q, self.journal = queue.Queue(), []
+
+        def suivre():
+            for l in self.p.stdout:
+                self.journal.append(l.rstrip())
+                self.q.put(l)
+            self.q.put(None)
+        threading.Thread(target=suivre, daemon=True).start()
+        self.attendre(r"Done \(", delai)
+
+    def attendre(self, motif, delai=300):
+        fin = time.time() + delai
+        while True:
+            try:
+                l = self.q.get(timeout=max(fin - time.time(), .01))
+            except queue.Empty:
+                raise TimeoutError(f"pas de « {motif} » en {delai} s. Journal :\n" + "\n".join(self.journal[-25:])) from None
+            if l is None:
+                raise RuntimeError("le serveur s'est arrêté. Journal :\n" + "\n".join(self.journal[-40:]))
+            if re.search(motif, l):
+                return l
+
+    def dire(self, *cmd):
+        for c in cmd:
+            self.p.stdin.write(c + "\n")
+        self.p.stdin.flush()
+
+    def jalon(self, delai=600):
+        self._n = getattr(self, "_n", 0) + 1
+        self.dire(f"say JALON{self._n}.")
+        self.attendre(rf"JALON{self._n}\.", delai)
+
+    def arreter(self):
+        if self.p.poll() is None:
+            try:
+                self.dire("stop")
+                self.p.wait(120)
+            except (OSError, subprocess.TimeoutExpired):
+                self.p.kill()
+                self.p.wait()
+
+
+def lire_monde(dossier, v, lo, hi):
+    """États du monde sauvegardé entre deux coins : (indices, états)."""
+    f = [p.parent for p in Path(dossier).rglob("r.*.mca") if p.parent.name == "region" and not re.search(r"DIM-?1|nether|the_end", str(p))]
+    if not f:
+        raise FileNotFoundError("aucun fichier de région dans le monde")
+    region = f[0]
+    lo, hi = np.asarray(lo), np.asarray(hi)
+    sortie = np.zeros(hi - lo + 1, np.int32)
+    table, etats = {"air": 0}, ["air"]
+
+    def num(e):
+        if e not in table:
+            table[e] = len(etats)
+            etats.append(e)
+        return table[e]
+    fichiers = {}
+    for cx in range(lo[0] >> 4, (hi[0] >> 4) + 1):
+        for cz in range(lo[2] >> 4, (hi[2] >> 4) + 1):
+            c = (cx >> 5, cz >> 5)
+            if c not in fichiers:
+                p = region / f"r.{c[0]}.{c[1]}.mca"
+                fichiers[c] = p.read_bytes() if p.exists() else b""
+            o = fichiers[c]
+            if len(o) < 8192:
+                continue
+            i = 4 * ((cx & 31) + (cz & 31) * 32)
+            pos = int.from_bytes(o[i:i + 3], "big") * 4096
+            if not pos:
+                continue
+            n, comp = int.from_bytes(o[pos:pos + 4], "big"), o[pos + 4]
+            brut = o[pos + 5:pos + 4 + n]
+            brut = {1: gzip.decompress, 2: zlib.decompress, 3: bytes}[comp](brut)
+            r = nbt.lire(brut)[1]
+            r = r.get("Level", r)
+            for s in r.get("sections", r.get("Sections", [])):
+                y0 = int(s["Y"]) * 16
+                if y0 > hi[1] or y0 + 15 < lo[1]:
+                    continue
+                if "Blocks" in s:
+                    add = s.get("Add")
+                    ids = s["Blocks"].view(np.uint8).astype(np.int32)
+                    dem = lambda t: np.stack([t.view(np.uint8) & 15, t.view(np.uint8) >> 4], 1).ravel().astype(np.int32)
+                    if add is not None:
+                        ids = ids + (dem(add) << 8)
+                    val, inv = np.unique(ids * 16 + dem(s["Data"]), return_inverse=True)
+                    noms = ["air" if q < 16 else f"#{q >> 4}:{q & 15}" for q in val]
+                else:
+                    bs = s.get("block_states", s)
+                    pal = bs.get("palette", bs.get("Palette"))
+                    if pal is None:
+                        continue
+                    noms = [ecrire_etat(p["Name"].removeprefix("minecraft:"), p.get("Properties")) for p in pal]
+                    d = bs.get("data", bs.get("BlockStates"))
+                    inv = np.zeros(4096, np.int32) if d is None else deballer(d, max(4, (len(pal) - 1).bit_length()), 4096, v.cle < (1, 16))
+                a = np.array([num(q) for q in noms])[inv].reshape(16, 16, 16).transpose(2, 0, 1)      # y, z, x -> x, y, z
+                base = np.array([cx * 16, y0, cz * 16])
+                d0, d1 = np.maximum(base, lo), np.minimum(base + 15, hi)
+                sortie[tuple(slice(p - q, r_ - q + 1) for p, r_, q in zip(d0, d1, lo))] = \
+                    a[tuple(slice(p - q, r_ - q + 1) for p, r_, q in zip(d0, d1, base))]
+    return sortie, etats
+
+
+def _essentiel(e):
+    if e.startswith("#"):
+        i, d = e[1:].split(":")
+        # 1.12.2 : bits que le jeu recalcule (feuilles : vérification de décomposition ; eau qui se met à jour)
+        return f"#{ {'8': '9', '10': '11'}.get(i, i)}:{int(d) & 7 if i in ('18', '161') else 0 if i in ('8', '9', '10', '11') else d}"
+    n, p = lire_etat(e)
+    return ecrire_etat(n, {k: v for k, v in p.items() if k not in IGNOREES})
+
+
+def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", secondes=10, rapport=None):
+    """Pose `fichier` (.schem, .schematic, .litematic, .nbt) dans la version `nom` et compare le monde obtenu au fichier."""
+    r = Rapport() if rapport is None else rapport
+    vol = lire(fichier)
+    v = version(nom) if nom else vol.v
+    d = Path(dossier)
+    shutil.rmtree(d, ignore_errors=True)
+    s = Serveur(v.nom, d, cache)
+    X, Y, Z = vol.taille
+    sol = -60 if v.cle >= (1, 18) else 4                      # premier bloc d'air du monde plat
+    enterre = min(max(0, -int(vol.o[1])), Y)
+    haut = v.y_max - sol + 1
+    if Y > haut:
+        r.dire("ALERTE", f"{v.nom} : {Y} blocs de haut, seuls les {haut} premiers sont essayés")
+        vol.a = vol.a[:, :haut]
+        Y = haut
+    o = np.array([-(X // 2), sol, -(Z // 2)])
+    if not v.aplatie and max(X, Z) > 320:
+        r.dire("ALERTE", f"{v.nom} : seul le centre (320 × 320) est essayé, les blocs lointains n'étant pas chargés")
+        cx, cz = max(0, (X - 320) // 2), max(0, (Z - 320) // 2)
+        vol.a = vol.a[cx:cx + 320, :, cz:cz + 320]
+        X, Y, Z = vol.taille
+        o = np.array([-(X // 2), sol, -(Z // 2)])
+    herbe = "minecraft:grass_block" if v.aplatie else "minecraft:grass 0"
+    prep = []
+    for y in range(enterre):                                  # le terrain autour des fondations
+        for x in range(0, X, 128):
+            for z in range(0, Z, 128):
+                prep.append(f"fill {o[0] + x} {sol + y} {o[2] + z} {o[0] + min(x + 128, X) - 1} {sol + y} {o[2] + min(z + 128, Z) - 1} {herbe}")
+    cmd = commandes(vol, o)
+    lots = [prep or ["say rien"]] + [cmd[i:i + 20000] for i in range(0, len(cmd), 20000)]
+    t0 = time.time()
+    if v.cle < (1, 13, 1):                                    # pas de forceload : on place le point d'apparition au centre
+        s.demarrer()
+        s.dire("setworldspawn 0 4 0")
+        s.jalon()
+        s.arreter()
+    s.paquet(lots)
+    try:
+        s.demarrer()
+        for g, val in (("doMobSpawning", "false"), ("doWeatherCycle", "false"), ("doFireTick", "false"), ("spawn_mobs", "false"),
+                       ("advance_weather", "false"), ("fire_spread_radius_around_player", "0")):
+            s.dire(f"gamerule {g} {val}")
+        if v.cle >= (1, 13, 1):
+            for x in range(o[0] >> 4, (o[0] + X >> 4) + 1, 16):
+                for z in range(o[2] >> 4, (o[2] + Z >> 4) + 1, 16):
+                    s.dire(f"forceload add {x * 16} {z * 16} {min(x + 15, o[0] + X >> 4) * 16} {min(z + 15, o[2] + Z >> 4) * 16}")
+        s.jalon()
+        time.sleep(5)
+        for i in range(len(lots)):
+            s.dire(f"function buildkit:p{i}")
+            s.jalon()
+        time.sleep(secondes)
+        s.dire("save-all flush")
+        s.attendre(r"Saved the (game|world)", 300)
+    finally:
+        s.arreter()
+    refus = [l for l in s.journal if re.search(r"Couldn't load|Failed to load function|Unknown (function|block)|Could not (set|load)|Exception", l)]
+    monde, etats = lire_monde(d / "world", v, o, o + (X, Y, Z) - np.array([1, 1, 1]))
+    att_e = [_essentiel("air" if e == "#0:0" else e) for e in vol.etats]
+    vu_e = [_essentiel(e) for e in etats]
+    t = {n: i for i, n in enumerate(dict.fromkeys([*att_e, *vu_e]))}
+    att, vu = np.array([t[e] for e in att_e])[vol.a], np.array([t[e] for e in vu_e])[monde]
+    rev = list(t)
+    nu = lambda e: e.split("[")[0] if not e.startswith("#") else e.split(":")[0]
+    plein = att != t.get("air", -1)
+    diff = (att != vu) & plein
+    paires = {}
+    for p in np.argwhere(diff):
+        a, b = rev[att[tuple(p)]], rev[vu[tuple(p)]]
+        paires.setdefault((a, b), []).append(tuple(int(q) for q in p + vol.o))
+    noms_ = {k: q for k, q in paires.items() if nu(k[0]) != nu(k[1])}
+    props = {k: q for k, q in paires.items() if nu(k[0]) == nu(k[1])}
+    total = int(plein.sum())
+    for titre, g in (("blocs perdus ou changés", noms_), ("états corrigés par le jeu", props)):
+        if g:
+            n = sum(len(q) for q in g.values())
+            r.dire("ERREUR", f"{v.nom} en jeu : {n} {titre} sur {total}")
+            for (a, b), q in sorted(g.items(), key=lambda kv: -len(kv[1]))[:12]:
+                r.dire("INFO", f"   {len(q)} × {a} → {b}, ex. {q[0]}")
+    libre = ~plein
+    libre[:, :enterre] = False
+    app = libre & (vu != t["air"]) if "air" in t else np.zeros(1, bool)
+    if app.any():
+        u, c = np.unique(vu[app], return_counts=True)
+        r.dire("ALERTE", f"{v.nom} en jeu : blocs apparus dans l'air : " + ", ".join(f"{rev[i]} ({k})" for i, k in zip(u, c)))
+    for l in refus[:5]:
+        r.dire("ERREUR", f"{v.nom} journal : {l[:300]}")
+    if not diff.any() and not refus:
+        r.dire("INFO", f"{v.nom} en jeu : {total} blocs posés et relus à l'identique après {secondes} s ({len(cmd)} commandes, {time.time() - t0:.0f} s)")
+    return r
+
+
+# -- ajouter une version --------------------------------------------------------------------------------------------
+
+def ajouter_version(nom, cache="serveurs"):
+    """Enregistre une version inconnue à partir des fichiers officiels : liste des blocs, numéro de données, couleurs."""
+    import tempfile
+
+    from .couleurs import couleurs_depuis_assets, table
+    srv = telecharger(nom, "server", cache).resolve()
+    with zipfile.ZipFile(srv) as z:
+        info = json.loads(z.read("version.json"))
+    with tempfile.TemporaryDirectory() as t:
+        nouveau = "META-INF/versions.list" in zipfile.ZipFile(srv).namelist()
+        base = [java(nom)] + (["-DbundlerMainClass=net.minecraft.data.Main", "-jar", str(srv)] if nouveau else ["-cp", str(srv), "net.minecraft.data.Main"])
+        subprocess.run([*base, "--reports", "--output", f"{t}/g"], cwd=t, check=True, stdout=subprocess.DEVNULL)
+        rap = json.loads((Path(t) / "g/reports/blocks.json").read_text())
+        blocs = {}
+        for n, b in rap.items():
+            props = b.get("properties", {})
+            defaut = next((e.get("properties", {}) for e in b["states"] if e.get("default")), {})
+            blocs[n.removeprefix("minecraft:")] = [props, defaut] if props else []
+        brut = json.dumps(blocs, separators=(",", ":"), sort_keys=True).encode()
+        (DATA / "blocs" / f"{nom}.json.gz").write_bytes(gzip.compress(brut, 9, mtime=0))
+        lv = json.loads((DATA / "versions.json").read_text())
+        lv[nom] = {"data": info["world_version"], "blocs": nom}
+        lv = dict(sorted(lv.items(), key=lambda kv: -kv[1]["data"]))
+        (DATA / "versions.json").write_text(json.dumps(lv, indent=1) + "\n")
+        manque = [n for n in blocs if n not in table()]
+        ajout = {}
+        if manque:
+            a = Path(t) / "assets"
+            (a / "blocks").mkdir(parents=True)
+            modeles, etats = {}, {}
+            with zipfile.ZipFile(telecharger(nom, "client", cache)) as z:
+                for f in z.namelist():
+                    if m := re.fullmatch(r"assets/minecraft/textures/block/([a-z0-9_]+\.png)", f):
+                        (a / "blocks" / m[1]).write_bytes(z.read(f))
+                    elif m := re.fullmatch(r"assets/minecraft/models/block/([a-z0-9_]+)\.json", f):
+                        modeles[m[1]] = json.loads(z.read(f))
+                    elif (m := re.fullmatch(r"assets/minecraft/blockstates/([a-z0-9_]+)\.json", f)) and m[1] in manque:
+                        etats[m[1]] = json.loads(z.read(f))
+            (a / "blocks_models.json").write_text(json.dumps(modeles))
+            (a / "blocks_states.json").write_text(json.dumps(etats))
+            ajout = {k: c for k, c in couleurs_depuis_assets(a).items() if k in manque}
+            f = DATA / "couleurs_ajoutees.json"
+            avant = json.loads(f.read_text()) if f.exists() else {}
+            f.write_text(json.dumps({**avant, **ajout}, sort_keys=True) + "\n")
+    return dict(version=nom, data=info["world_version"], blocs=len(blocs), couleurs_ajoutees=sorted(ajout), sans_couleur=sorted(set(manque) - set(ajout)))

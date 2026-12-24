@@ -1,0 +1,45 @@
+name: Ajouter une version de Minecraft
+
+# Lit les fichiers officiels d'une nouvelle version, ajoute sa liste de blocs au moteur, et pousse le résultat sur une branche.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à ajouter, par exemple 26.4"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  ajouter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      MINECRAFT_EULA: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+            25
+      - run: pip install -r requirements.txt pytest
+      - run: python -m buildkit version-ajouter "$VERSION"
+      - run: python -m pytest -q tests
+      - run: python -m buildkit fabriquer tests/builds/banc.py --versions "$VERSION" --sans-rendu
+      - run: python -m buildkit essayer sortie/banc/*/banc.schem --version "$VERSION"
+      - name: Pousser sur une branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "version-$VERSION"
+          git add buildkit/data
+          git commit -m "Ajouter Minecraft $VERSION"
+          git push -u origin "version-$VERSION"
