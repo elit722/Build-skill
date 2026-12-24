@@ -307,6 +307,8 @@ def etats_de(palette):
     """États d'une palette du jeu : {Name, Properties}, ou à partir de la 26.4 {id, properties} ou simple texte."""
     r = []
     for p in palette:
+        if isinstance(p, dict) and list(p) == [""]:        # liste de types mélangés : le jeu emballe le texte sous un nom vide
+            p = p[""]
         if isinstance(p, str):
             r.append(ecrire_etat(*lire_etat(p.removeprefix("minecraft:"))))
         else:

@@ -157,7 +157,7 @@ def test_cave_creusee_terrain_garde():
 def test_palettes_du_jeu():
     """Les trois écritures d'un état dans un monde : ancienne, 26.4, et texte."""
     assert etats_de([{"Name": "minecraft:oak_log", "Properties": {"axis": "x"}}, {"id": "minecraft:oak_log", "properties": {"axis": "x"}},
-                     {"id": "minecraft:stone"}, "minecraft:stone"]) == ["oak_log[axis=x]"] * 2 + ["stone"] * 2
+                     {"id": "minecraft:stone"}, "minecraft:stone", {"": "minecraft:stone"}]) == ["oak_log[axis=x]"] * 2 + ["stone"] * 3
 
 
 def test_structure_recente(banc, tmp_path):
