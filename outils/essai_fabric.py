@@ -110,8 +110,10 @@ def main():
                     z.write(f, f.relative_to(dossier))
 
     def ordre(commande, motif, delai=90):
+        t0 = time.time()
         s.dire(commande)
         l = s.attendre(motif + r"|(?i:does not exist|unknown|you need|invalid|error)", delai)
+        print(f"{commande} : {time.time() - t0:.0f} s", flush=True)
         if not re.search(motif, l):
             r.dire("ERREUR", f"{a.version} : « {commande} » : {l.strip()[:200]}")
     try:

@@ -46,4 +46,4 @@ jobs:
       - name: Coller avec WorldEdit, générer depuis un mod
         run: |
           mod=""; if [ $V != 1.16.5 ] && [ $SUJET = courant ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
-          python outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
+          python -u outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
