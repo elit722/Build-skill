@@ -1,0 +1,44 @@
+name: Essai Fabric et WorldEdit
+
+# Colle de vrais .schem avec WorldEdit et génère une structure rangée dans un mod, dans un serveur Fabric.
+# Contrat de Minecraft accepté par le propriétaire du dépôt pour ces tests (voir verifier.yml).
+on:
+  push:
+    paths: ["buildkit/export.py", "outils/essai_fabric.py", ".github/workflows/fabric.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fabric-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fabric:
+    name: WorldEdit et Fabric en ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.16.5", "1.20.1", "1.21"]
+    env:
+      MINECRAFT_EULA: "true"
+      V: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Fabriquer
+        run: |
+          python -m buildkit asset corail_main 40 --theme crepuscule --versions $V --sans-rendu
+          python -m buildkit asset chaumiere 18 --theme foret --versions $V --sans-rendu
+          python -m buildkit prefab hautes_terres crete --batis 1 --versions $V --sans-rendu
+          python -m buildkit fabriquer exemples/auberge.py --versions $V --sans-rendu
+          if [ $V = 1.21 ]; then python -m buildkit fabriquer exemples/citadelle.py --sans-rendu; fi
+      - name: Coller avec WorldEdit, générer depuis un mod
+        run: |
+          mod=""; if [ $V != 1.16.5 ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
+          python outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
