@@ -154,6 +154,20 @@ def test_lieux_dans_un_prefab():
     assert len(amenager(np.zeros((48, 48)), BIOMES["recif_onirique"], 1, batis=1)[1]) == 1, "trop étroit pour un lieu : un plus petit prend sa place"
 
 
+def test_anciennes_versions():
+    """Thèmes, styles et biomes s'exportent partout ; un sol remplacé perd les plantes qu'il ne tient plus."""
+    from buildkit.export import preparer
+    blocs = {b for t in THEMES.values() for r in t.values() if isinstance(r, (list, tuple)) for b in r if isinstance(b, str) and lire_etat(b)[0] in BLOCS}
+    for q in BIOMES.values():
+        blocs |= {b for r in (q.falaise, q.dessus) for b in r} | {b[0] for r in (q.semis, q.grains, q.grains_falaise) for b in r}
+    for v in ("1.12.2", "1.13.2", "1.16.5", "1.18.2", "1.20.1", "26.4"):
+        for e in blocs:
+            version(v).convertir(e)
+    vol = preparer(prefab("jungle_abyssale", "plaine", 32, graine=2), "1.12.2")
+    assert not sans_support(vol)
+    assert any(z == "air" for _, z in vol.remplaces), "les pousses du nylium ont disparu"
+
+
 def test_packs(tmp_path):
     assert {l[0] for p in PACKS.values() for l in p} == set(FAMILLES)
     for n in PACKS:

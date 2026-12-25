@@ -607,7 +607,7 @@ def chaumiere(b, H, s, rng, g, ruine=0.):
     semer(b, {"short_grass": 4, "fern": 1, "poppy": .4, "oxeye_daisy": .5}, .3, 6, sur=("grass_block",), graine=g)
 
 
-@lieu(.52, 7, 8, haut=1.1)
+@lieu(.54, 7, 10, haut=1.12)
 def moulin(b, H, s, rng, g, ruine=0.):
     """Moulin à vent : tour talutée, galerie sur consoles, corps à pans de bois, calotte, ailes entoilées."""
     c = Chantier(b)

@@ -10,6 +10,7 @@
 - Structure visible : contreforts, colonnes, pans de bois, poutres. Elle donne le rythme et la profondeur.
 - Choisis des matières qui ont escaliers, dalles et murets pour les modénatures.
 - **Contraste** : murs clairs et toit sombre, ou l'inverse. Un bâtiment d'une seule valeur est illisible, même très détaillé.
+- Au-delà de 150 blocs de côté, suis aussi `megabuild.md`.
 - Mégastructure : garde des **repères humains** (portes, garde-corps, lampes). Répète des modules de 3 tailles différentes.
 - Ville : hauteurs, alignements et toits variés, palette commune, un monument par quartier. Construis 5 ou 6 maisons paramétrées, puis `b.coller(..., tour=, miroir=)`.
 - Intérieur : chaque pièce a une fonction, une lumière et un passage dégagé de 2 blocs. Vérifie avec `coupe`.

@@ -654,7 +654,7 @@ def cristaux(b, H, th, rng, g, n=12):
 @famille(.42, 5, 8)
 def voile_de_verre(b, H, th, rng, g):
     """Lame translucide géante, striée, dont les couleurs fondent de bas en haut."""
-    a, L, e = rng.uniform(0, TAU), H * .36, max(H * .035, 1.2)
+    a, L, e = rng.uniform(-.6, .6), H * .36, max(H * .035, 1.2)
     T = Toile(b)
     u, w = _dir(a), _dir(a + np.pi / 2)
     x, y, z = T.xyz()
@@ -730,7 +730,7 @@ def corail_tubes(b, H, th, rng, g, n=13):
 @famille(.62, 4, 8)
 def corail_eventail(b, H, th, rng, g):
     """Gorgone : éventail plat finement ramifié, nervures épaisses et dentelle au bord."""
-    T, a = Toile(b), rng.uniform(0, TAU)
+    T, a = Toile(b), rng.uniform(-.6, .6)                           # tourné vers le sud, à peu de chose près
     u, w, r, n0 = _dir(a), _dir(a + np.pi / 2), H * .024 + .5, 6
 
     def pousse(p, ang, l, q, n):

@@ -14,7 +14,11 @@
 - Pattes : `patte(hanche, coude, cheville, pied)` donne chair et griffes ; tends-en une, plie l'autre.
 - Socle ou sol : une créature posée sur un rocher à sa taille gagne en échelle.
 
+Avant de sculpter, regarde ce qui existe : `python -m buildkit familles` liste arbres, champignons, coraux, roches, fossiles, statues et créatures prêts à varier. Pour une famille nouvelle, voir `assets-et-prefabs.md`.
+
 ## Terrain et biomes
+
+Pour une **carte**, des **morceaux de carte** ou un biome complet, passe par `buildkit.biome` et suis `assets-et-prefabs.md`. Les conseils ci-dessous valent pour tout terrain.
 
 - Commence par la **géologie** : qui a creusé, soulevé, érodé ? Crêtes, ravins, éboulis au pied. `relief` puis `eroder` ; un bruit seul donne des collines molles.
 - **La pente décide du bloc** (`par_pente`), l'altitude et l'exposition décident de la neige.

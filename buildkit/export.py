@@ -22,6 +22,12 @@ class Volume:
     def taille(self):
         return self.a.shape
 
+    dim = taille
+
+    def limites(self):
+        i = np.argwhere(self.a != 0)
+        return i.min(0), i.max(0)
+
     def normaliser(self):
         """Palette sans doublon ni entrée inutile, l'air en premier."""
         a, table, neuf = self.a, {"air": 0}, ["air"]
@@ -56,6 +62,8 @@ def preparer(b, version_mc=None):
         etats.append(t)
     be = {tuple(int(q) for q in np.array(p) - b.o - lo): d for p, d in b.entites_bloc.items() if b.lire(*p) != "air"}
     vol = Volume(a.astype(np.int32), etats, lo + b.o, v, be, remp, b.mods)
+    if remp:
+        _purger(vol, Volume(a, b.etats, lo + b.o, v))
     if v.aplatie and v.cle < (1, 16):                   # avant la 1.16, un muret garde son poteau dès qu'un bloc est posé dessus
         bas = [i for i, e in enumerate(etats) if forme(lire_etat(e)[0]) == "wall" and lire_etat(e)[1].get("up") == "false"]
         if bas:
@@ -83,6 +91,27 @@ def preparer(b, version_mc=None):
                         etats.append(e)
                     vol.a[x, y, z] = etats.index(e)
     return vol.normaliser()
+
+
+def _purger(vol, origine, tours=4):
+    """Un sol remplacé (mousse en laine, nylium en prismarine) ne tient plus ses plantes : on les retire, comme le ferait le jeu."""
+    from .controle import sans_support
+    noms = np.array([lire_etat(e)[0] for e in vol.etats])
+    vol.a[(noms == "air")[vol.a]] = 0
+    deja = np.zeros(vol.a.shape, bool)                      # ce qui ne tenait déjà pas reste, pour que le contrôle le signale
+    for _, m in sans_support(origine):
+        deja |= m
+    for _ in range(tours):
+        perdus = np.zeros(vol.a.shape, bool)
+        for _, m in sans_support(vol):
+            perdus |= m & ~deja
+        if not perdus.any():
+            return
+        for i, c in enumerate(np.bincount(vol.a[perdus])):
+            if c:
+                cle = (str(noms[i]), "air")
+                vol.remplaces[cle] = vol.remplaces.get(cle, 0) + int(c)
+        vol.a[perdus] = 0
 
 
 def interieur(vol):

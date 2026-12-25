@@ -35,18 +35,28 @@ PREFERES = {
     "oxidized_cut_copper": ["warped_planks", "dark_prismarine"], "campfire": ["netherrack"], "snow_block": ["snow_block"],
     "lightning_rod": ["end_rod"], "amethyst_cluster": ["end_rod"], "pointed_dripstone": ["cobblestone_wall"], "glow_lichen": ["vine"],
     "mangrove_roots": ["oak_log"], "pink_petals": ["pink_carpet"], "decorated_pot": ["flower_pot"],
-    "short_grass": ["fern"], "azalea": ["oak_leaves"], "powder_snow": ["snow_block"], "grindstone": ["chiseled_stone_bricks"], "lectern": ["bookshelf"],
+    "warped_nylium": ["dark_prismarine"], "crimson_nylium": ["red_nether_bricks"],
+    "short_grass": ["fern"], "azalea": ["oak_leaves"], "flowering_azalea": ["azalea", "oak_leaves"], "bush": ["fern"], "firefly_bush": ["fern"], "sweet_berry_bush": ["fern"],
+    "cornflower": ["blue_orchid"], "lily_of_the_valley": ["azure_bluet"], "wither_rose": ["poppy"], "torchflower": ["orange_tulip"], "wildflowers": ["dandelion"],
+    "closed_eyeblossom": ["azure_bluet"], "open_eyeblossom": ["orange_tulip"], "short_dry_grass": ["dead_bush"], "tall_dry_grass": ["dead_bush"],
+    "powder_snow": ["snow_block"], "grindstone": ["chiseled_stone_bricks"], "lectern": ["bookshelf"],
 }
 
+# dernier recours, quand ni la main ni la couleur ne trouvent : les petits décors de surface disparaissent au lieu de bloquer l'export
+SECOURS = [(r"candle_cake$", "cake"), (r"_candle$", "torch"), (r"_hanging_sign$", "air"), (r"_wall_sign$", "oak_wall_sign"), (r"_sign$", "oak_sign"), (r"^potted_", "flower_pot"),
+           (r"_amethyst_bud$", "end_rod"), (r"_grate$", "iron_bars"),
+           (r"_roots$|_fungus$|_fan$|_coral$|_sapling$|_propagule$|dripleaf|_vines|^(nether_sprouts|sea_pickle|spore_blossom|pale_hanging_moss|leaf_litter|cactus_flower|pitcher_plant"
+            r"|pitcher_crop|torchflower_crop|resin_clump|sculk_vein|frogspawn|seagrass|tall_seagrass|kelp|kelp_plant|glow_lichen|bamboo|scaffolding|cave_air)$", "air")]
+
 FORMES = ("stairs", "slab", "wall", "fence_gate", "fence", "trapdoor", "door", "button", "pressure_plate", "leaves", "log", "wood",
-          "carpet", "stained_glass_pane", "glass_pane", "stained_glass", "glass", "sapling", "torch", "wall_sign", "sign", "bed",
+          "carpet", "stained_glass_pane", "glass_pane", "stained_glass", "glass", "sapling", "torch", "hanging_sign", "wall_sign", "sign", "bed",
           "banner", "candle", "ore", "bars", "chain", "lantern", "shelf", "planks", "concrete_powder", "chest", "golem_statue",
           "lightning_rod", "skull", "head", "coral", "coral_fan", "bulb", "grate")
 _NON_MATIERE = re.compile(
     r"command|spawner|structure|jigsaw|barrier|light$|portal|piston|shulker|infested|_ore|sponge|tnt|redstone|observer|dispenser|dropper"
     r"|note_block|jukebox|beacon|slime|honey_block|magma|conduit|cauldron|anvil|cactus|cake|farmland|ice|bedrock|sand$|gravel|powder"
     r"|furnace|smoker|table|bookshelf|loom|barrel|pumpkin|melon|spawn|frosted|crafter|sculk|test_|vault|target|respawn|lodestone"
-    r"|beehive|bee_nest|composter|dirt_path|grass_path|mycelium|grass_block|podzol|nylium|suspicious|creaking|resin_clump|dried_ghast")
+    r"|beehive|bee_nest|composter|dirt_path|grass_path|mycelium|grass_block|podzol|nylium|suspicious|creaking|resin_clump|dried_ghast|glazed|netherrack")
 
 
 class VersionInconnue(ValueError):
@@ -177,10 +187,21 @@ class Version:
                     v = {"none": "false", "low": "true", "tall": "true", "true": "low", "false": "none"}.get(v, v)
                 if v in possibles[k]:
                     garde[k] = v
+        if cible == "vine" and change and "true" not in garde.values():      # un lichen posé à plat n'a pas d'équivalent en liane
+            return "air", True
         return ecrire_etat(cible, {**defaut, **garde}), change
 
     @lru_cache(None)
     def _nom_ici(self, nom):
+        try:
+            return self._chercher(nom)
+        except BlocInconnu:
+            for motif, autre in SECOURS:
+                if re.search(motif, nom):
+                    return (autre if autre == "air" else self._nom_ici(autre)[0]), True
+            raise
+
+    def _chercher(self, nom):
         ici = self.blocs
         if nom in ici and not (nom == "stone_slab" and not self.aplatie):
             return nom, False
@@ -218,7 +239,13 @@ class Version:
             else:
                 raise BlocInconnu(f"{nom} n'existe pas en {self.nom} et n'a pas d'équivalent sûr : choisir un autre bloc")
         l = _lab(ref[1])
-        return min(meme, key=lambda n: (math.dist(_lab(coul[n][1]), l), n)), True
+
+        def ecart(n):
+            return math.dist(_lab(coul[n][1]), l), n
+        r = min(meme, key=ecart)
+        if f == "planks" and ecart(r)[0] > 20:              # des planches bleu-vert ne deviennent pas brunes : la couleur passe avant le bois
+            r = min((n for n in ici if forme(n) == "cube" and n in coul and self._matiere(n)), key=ecart)
+        return r, True
 
     @staticmethod
     def _matiere(n):

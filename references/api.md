@@ -1,6 +1,6 @@
 # Le moteur `buildkit`
 
-Sommaire : [script](#script) · [repère](#repère) · [Build](#build) · [formes](#formes-sdf) · [matières](#matières) · [architecture](#architecture) · [terrain et arbres](#terrain-et-arbres) · [créatures](#créatures) · [texture et décor](#texture-et-décor) · [finition](#finition) · [commandes](#commandes)
+Sommaire : [script](#script) · [repère](#repère) · [Build](#build) · [formes](#formes-sdf) · [matières](#matières) · [architecture](#architecture) · [terrain et arbres](#terrain-et-arbres) · [créatures](#créatures) · [texture et décor](#texture-et-décor) · [grands ensembles](#grands-ensembles) · [finition](#finition) · [commandes](#commandes)
 
 Le code est court et commenté : en cas de doute sur un paramètre, lis la fonction.
 
@@ -27,9 +27,9 @@ def construire():
 | `flottant` | `True` si des parties sont censées être en l'air |
 | `enterre` | `True` si le build a un sous-sol ou s'appuie contre une pente : ajoute `<nom>_enterre.schem`, où l'air extérieur est marqué |
 | `coupe` | `"x"` ou `"z"` : ajoute une vue de l'intérieur, tranché en 0 |
-| `socle` | `True` si le build apporte son propre terrain : le rendu ne pose pas d'herbe dessous |
+| `socle` | `True` si le build apporte son propre terrain : le rendu ne pose pas d'herbe dessous. `"fond"` : terrain à tranche épaisse (carte, tuile, mégabuild), posé sur l'herbe par le bas |
 | `ambiance` | vue d'ambiance : `couchant` (par défaut), `nuit`, `brume`, `None` |
-| `plans` | gros plans : `dict(porte=dict(azimut=20, elevation=12, zoom=3, cible=(0, 8, 20)))` ; `cible` et `oeil` dans le repère du build |
+| `plans` | vues en plus : `dict(porte=dict(azimut=20, elevation=12, zoom=3, cible=(0, 8, 20)), rue=dict(oeil=(4, 2.6, 30), cible=(0, 6, 0), ouverture=70))` ; `cible` et `oeil` dans le repère du build. Sans `cible`, le cadrage est automatique |
 | `mur_max` | côté du plus grand mur nu accepté sans alerte (12) |
 | `mod` | `dict(modid=..., biomes=[...], espacement=32, separation=12)` : ajoute le paquet de structure |
 
@@ -138,6 +138,19 @@ for s in e.pas(3.5):                               # le long du corps, tous les 
 
 `from buildkit import decor` : `lampadaire etal banc charrette jardiniere barque (b, x, y, z, face)`, `tonneaux table puits cheminee (b, x, y, z)`, `guirlande(b, p, q)`, et `dessin(b, x, y, z, face, [(u, v, w, état)])` pour tes propres objets.
 
+## Grands ensembles
+
+| Module | Contenu | Guide |
+|---|---|---|
+| `buildkit.assets`, `packs` | 48 familles d'assets, thèmes, packs avec catalogue | `assets-et-prefabs.md` |
+| `buildkit.toile` | `Toile` : milliers de branches et de masses peintes en dégradé | `assets-et-prefabs.md` |
+| `buildkit.chantier` | `Chantier` : pièces rondes ou polygonales par formules ; `ruiner`, `habiller`, 13 styles | `assets-et-prefabs.md` |
+| `buildkit.biome` | `Biome`, `prefab`, `carte`, `mosaique`, `belvedere` | `assets-et-prefabs.md` |
+| `buildkit.gothique` | travées, contreforts, tours, flèches, remparts, maisons à répéter | `megabuild.md` |
+| `buildkit.gammes` | `gamme(["#1a1030", "#f4e6c8"], 7)` : les blocs qui suivent un dégradé de couleurs | `texturing.md` |
+
+`ruiner(b, force=.5, graine=0, gravats=1)` vieillit **n'importe quel** build : sommet arasé d'un côté, morsures, gravats au pied. Suivi de `purger(b)` (`buildkit.finition`), qui retire ce qui a perdu son support.
+
 ## Finition
 
 `adoucir(b, ["stone_bricks"])` ajoute dalles et escaliers dans les marches d'une forme courbe : utile sur les petites pièces vues de près. `finir(b, miettes=12)` se met une seule fois, à la fin : retire les miettes flottantes, corrige l'herbe couverte, calcule les raccords.
@@ -148,6 +161,11 @@ for s in e.pas(3.5):                               # le long du corps, tous les 
 python -m buildkit fabriquer builds/x.py [--versions 1.21,1.16.5] [--formats schem,nbt] [--sans-rendu]
 python -m buildkit blocs 'copper.*stairs' --version 1.21     # noms, couleur, propriétés
 python -m buildkit versions
+python -m buildkit familles                                  # assets, thèmes, styles, biomes, reliefs
+python -m buildkit asset portail 40 --theme sculk,mousse --nombre 3 -o ruine=.5
+python -m buildkit pack arbres temples                       # catégories entières, catalogue, liste.csv
+python -m buildkit prefab hautes_terres crete lac --batis 1  # tuiles qui se raccordent
+python -m buildkit carte foret_geante 240 240 --graine 5
 ```
 
 Pour regarder un point précis : `from buildkit.rendu import Scene` puis `Scene(b).vue(azimut=60, elevation=15, cible=(x, y, z), distance=30)`, en cellules depuis le coin bas du build. `ambiance="nuit"` montre l'éclairage. Plus simple pour un gros plan durable : `plans` dans `EXPORT`.

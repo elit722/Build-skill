@@ -9,7 +9,7 @@ from .versions import ecrire_etat, forme, lire_etat
 
 LIAISON = {"fence", "wall", "glass_pane", "stained_glass_pane", "bars"}
 _SANS_FACE = ("leaves", "slab", "stairs", "wall", "fence", "fence_gate", "trapdoor", "door", "button", "pressure_plate", "carpet", "glass_pane",
-              "stained_glass_pane", "sapling", "torch", "wall_sign", "sign", "bed", "banner", "candle", "bars", "chain", "lantern", "chest",
+              "stained_glass_pane", "sapling", "torch", "hanging_sign", "wall_sign", "sign", "bed", "banner", "candle", "bars", "chain", "lantern", "chest",
               "lightning_rod", "skull", "head", "coral", "coral_fan", "golem_statue", "shelf")
 _FIN = ("ladder", "vine", "rail", "flower", "grass", "fern", "bush", "water", "lava", "snow", "carpet", "rod", "bell", "campfire", "pot", "potted",
         "cake", "cactus", "bamboo", "scaffolding", "dripstone", "cluster", "bud", "petals", "litter", "roots", "sprouts", "lichen", "cobweb",
@@ -116,7 +116,7 @@ def raccorder(b):
             elif n == s == "tall" or e == w == "tall":
                 up = False
             else:
-                up = plein_d or fd in ("fence", "torch", "sign", "banner", "pressure_plate", "lantern", "chain", "skull", "head")
+                up = plein_d or fd in ("fence", "torch", "hanging_sign", "sign", "banner", "pressure_plate", "lantern", "chain", "skull", "head")
             p["up"] = "true" if up else "false"
         else:
             p.update({f: "true" if v else "false" for f, v in bras.items()})

@@ -120,7 +120,7 @@ def _phase(etat):
         return 4
     if n in ("water", "lava"):
         return 3
-    accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "wall_sign", "sign", "sapling", "lantern", "bed", "banner", "candle") \
+    accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "hanging_sign", "wall_sign", "sign", "sapling", "lantern", "bed", "banner", "candle") \
         or _PLANTES.match(n) or n in ("ladder", "vine", "snow", "sugar_cane", "glow_lichen") or n.endswith(("rail", "vines", "vines_plant"))
     return (2 if p.get("half") == "upper" or p.get("part") == "head" else 1) if accroche else 0
 

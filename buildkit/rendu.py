@@ -219,7 +219,9 @@ def _rayon(a, saut, deb, plein, pv, mt, dc, fc, vr, tex, ox, oy, oz, dx, dy, dz,
                         res[0], res[1] = uu, vv
             if mq >= 0:
                 return mt_, mq, ma, mc, c
-        prec = c
+            prec = 0                         # passé à côté (au-dessus de l'eau, près d'une vitre) : on n'est pas dans la matière
+        else:
+            prec = c
         n = 1e30
         for o, d, q in ((ox, dx, i), (oy, dy, j), (oz, dz, k)):
             if d > 1e-12:
