@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       scripts:
-        description: "Scripts de build à essayer (vide : selon les fichiers modifiés)"
+        description: "Scripts de build à essayer (vide : tous, et le banc d'essai)"
         default: ""
       versions:
         description: "Versions à essayer, séparées par des virgules (vide : celles du script)"
@@ -17,8 +17,9 @@ on:
 permissions:
   contents: read
 
+# Sur main, chaque envoi va au bout : le suivant n'essaie que ce qui a changé depuis.
 concurrency:
-  group: verifier-${{ github.ref }}
+  group: verifier-${{ github.ref_name == 'main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Choisit ce que GitHub Actions essaie en jeu.
 
-SCRIPTS et VERSIONS (lancement manuel) passent en premier. Sinon : le moteur a changé -> banc d'essai et tous les exemples ;
-seuls des builds ont changé -> ces builds seulement."""
+SCRIPTS et VERSIONS (lancement manuel) passent en premier. Sinon : lancement manuel, ou moteur changé -> banc d'essai et tous les
+exemples ; seuls des builds ont changé -> ces builds seulement."""
 import json
 import os
 import re
@@ -20,7 +20,9 @@ def git(*a):
 
 
 def modifies():
-    """Fichiers changés par rapport à main, ou au commit précédent sur main ; None si on ne sait pas."""
+    """Fichiers changés par rapport à main, ou au commit précédent sur main ; None s'il faut tout essayer."""
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        return None
     for ref in (["origin/main...HEAD"] if os.environ.get("GITHUB_REF_NAME", "main") != "main" else [os.environ.get("AVANT", ""), "HEAD~1"]):
         if ref and set(ref) != {"0"}:
             r = git("diff", "--name-only", ref)

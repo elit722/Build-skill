@@ -13,7 +13,7 @@ git switch -c build/<nom>
 git add builds/<nom>.py && git commit -m "Build <nom>" && git push -u origin build/<nom>
 ```
 
-Le workflow « Vérifier les builds » se lance tout seul et n'essaie que les scripts modifiés, dans chaque version de `EXPORT["versions"]`. Il refabrique le build, le pose dans un vrai serveur, attend dix secondes, sauvegarde, puis relit le monde et compare **chaque bloc**. Une structure de mod est en plus générée par `/place structure`.
+Le workflow « Vérifier les builds » se lance tout seul et n'essaie que les scripts modifiés, dans chaque version de `EXPORT["versions"]`. Il refabrique le build, le pose dans un vrai serveur, attend dix secondes, sauvegarde, puis relit le monde et compare **chaque bloc**. Une structure de mod est en plus générée par `/place structure`. Lancé à la main dans l'onglet Actions sans nom de script, il essaie tout.
 
 Compte 3 à 5 minutes. Résultat :
 
