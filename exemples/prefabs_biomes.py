@@ -1,35 +1,16 @@
 """Préfabs de biome : tuiles carrées dont les quatre bords se raccordent toujours, dans n'importe quel sens, et cartes d'un seul tenant.
 
-    python exemples/prefabs_biomes.py <dossier> tuiles [biome...]     # six reliefs par biome, 80 x 80
-    python exemples/prefabs_biomes.py <dossier> cartes [biome...]     # une carte continue par biome
+    python -m buildkit prefab hautes_terres --batis 1          # les six reliefs d'un biome, 80 x 80, avec une ruine par tuile
+    python -m buildkit carte jungle_abyssale 240 240           # une carte continue
 
 construire() assemble neuf tuiles des quatre biomes, tournées au hasard : c'est lui qui passe les essais en jeu."""
-import sys
-
-from buildkit.biome import BIOMES, RELIEFS, carte, mosaique, prefab
-from buildkit.export import exporter
+from buildkit.biome import mosaique, prefab
 
 EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, socle="fond", mur_max=99, ambiance="jour", plans=dict(survol=dict(azimut=20, elevation=38, zoom=1.35)))
-TAILLE = 80
-DEMO = (("foret_geante", "colline", 0), ("foret_geante", "lac", 1), ("hautes_terres", "crete", 2), ("foret_geante", "crete", 3), ("jungle_abyssale", "gouffre", 1), ("hautes_terres", "gouffre", 0),
-        ("jungle_abyssale", "lac", 2), ("jungle_abyssale", "pitons", 3), ("recif_onirique", "plaine", 1))
-GRAINES = dict(foret_geante=5, recif_onirique=5, hautes_terres=5, jungle_abyssale=5)
+# biome, relief, quarts de tour, nombre de lieux bâtis
+DEMO = (("foret_geante", "colline", 0, 1), ("foret_geante", "lac", 1, 0), ("hautes_terres", "crete", 2, 1), ("foret_geante", "crete", 3, 0), ("jungle_abyssale", "gouffre", 1, 0), ("hautes_terres", "gouffre", 0, 0),
+        ("jungle_abyssale", "lac", 2, 1), ("jungle_abyssale", "pitons", 3, 0), ("recif_onirique", "plaine", 1, 1))
 
 
 def construire():
-    return mosaique([prefab(b, r, TAILLE, graine=i + 1) for i, (b, r, _) in enumerate(DEMO)], 3, "prefabs_biomes", [t for *_, t in DEMO])
-
-
-if __name__ == "__main__":
-    dossier, quoi, *noms = sys.argv[1:]
-    for n in noms or BIOMES:
-        if quoi == "tuiles":
-            for i, r in enumerate(RELIEFS):
-                b = prefab(n, r, TAILLE, graine=20 + i)
-                b.nom = f"{n}_{r}"
-                exporter(b, f"{dossier}/{n}", ("1.21",), ("schem",))
-                print(b.nom, b.dim, flush=True)
-        else:
-            b = carte(n, 240, 240, GRAINES[n])
-            exporter(b, dossier, ("1.21",), ("schem",))
-            print(b.nom, b.dim, flush=True)
+    return mosaique([prefab(b, r, 80, graine=i + 1, batis=k) for i, (b, r, _, k) in enumerate(DEMO)], 3, "prefabs_biomes", [d[2] for d in DEMO])

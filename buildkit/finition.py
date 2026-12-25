@@ -221,6 +221,20 @@ def nettoyer(b, taille_min=12):
     return int(m.sum())
 
 
+def purger(b, tours=6):
+    """Retire ce que le jeu ferait tomber : plantes, lanternes, échelles, bannières, lits ou sable sans appui. À passer après une ruine."""
+    from .controle import sans_support
+    n = 0
+    for _ in range(tours):
+        r = sans_support(b)
+        if not r:
+            break
+        for _, m in r:
+            n += int(m.sum())
+            b.a[m] = 0
+    return n
+
+
 def sol_couvert(b):
     """L'herbe sous un bloc opaque devient de la terre, comme en jeu."""
     noms, _ = _lire_tout(b)

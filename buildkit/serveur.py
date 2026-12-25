@@ -330,14 +330,16 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
     if "structure_void" in vol.etats:                         # « ne pas toucher au terrain »
         ignore = vol.a == vol.etats.index("structure_void")
         vol.a[ignore] = 0
-    creux = (vol.a == 0) & (~ignore if ignore.any() else interieur(vol))
+    # un site entier (carte, tuile de biome) apporte son terrain : sa couche du bas couvre l'emprise, il se pose avec son air
+    site = (vol.a[:, 0] != 0).mean() > .98
+    creux = (vol.a == 0) & (~ignore if ignore.any() or site else interieur(vol))
     v = version(nom) if nom else vol.v
     d = Path(dossier)
     shutil.rmtree(d, ignore_errors=True)
     s = Serveur(v.nom, d, cache)
     X, Y, Z = vol.taille
     sol = -60 if v.cle >= (1, 18) else 4                      # premier bloc d'air du monde plat
-    enterre = min(max(0, -int(vol.o[1])), Y)
+    enterre = 0 if site else min(max(0, -int(vol.o[1])), Y)
     haut = v.y_max - sol + 1
     if Y > haut:
         r.dire("ALERTE", f"{v.nom} : {Y} blocs de haut, seuls les {haut} premiers sont essayés")

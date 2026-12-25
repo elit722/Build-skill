@@ -6,7 +6,7 @@ import numpy as np
 from buildkit import Build, finir
 from buildkit.biome import Biome, poser_terrain, semer_assets, _semis
 from buildkit.bruit import blanc, fbm
-from buildkit.gothique import (FAITE, LUEUR, PIERRE, TAILLE, TOIT, TUILE, baie, coller_angle, contrefort, enrouler, facade, fleche, maison, ogive, peindre, pinacle, rempart,
+from buildkit.gothique import (FAITE, LUEUR, PIERRE, TAILLE, TOIT, TUILE, coller_angle, contrefort, enrouler, facade, fleche, maison, ogive, peindre, pinacle, rempart,
                                toiture, tour_carree, travee)
 from buildkit.patine import lierre, nuancer
 

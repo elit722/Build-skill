@@ -4,7 +4,7 @@ centré en x, posé en y = 0. On le colle avec coller(tour=), à un angle quelco
 PIERRE et TAILLE (moulures) sont des blocs provisoires : la patine finale les remplace par des gammes (voir peindre)."""
 import numpy as np
 
-from .bruit import blanc, fbm
+from .bruit import blanc
 from .build import OPPOSE, Build, tourner
 from .patine import nuancer
 

@@ -39,6 +39,7 @@ class Biome:
     eau: float | None = None
     bloc_eau: str = "water"
     lianes: tuple | None = None  # (nombre pour 100 x 100, longueur, blocs, bout) sous les surplombs et les assets
+    batis: list = field(default_factory=list)   # ruines, statues : (famille, (h_min, h_max), style, nombre pour 100 x 100[, options])
     ambiance: dict = field(default_factory=dict)
 
 
@@ -48,31 +49,35 @@ BIOMES = {
         dessus=["grass_block", "grass_block", "moss_block", "podzol", "moss_block", "coarse_dirt"],
         assets=[("sequoia", (58, 88), "foret", 3.5, 2.2), ("champignon_cone", (34, 62), "automne", 2.2, 2.), ("champignon_plat", (24, 42), "foret", 1.8, 1.6), ("champignon_plat", (18, 30), "automne", 2, 1.6), ("bouquet_champignons", (20, 38), "foret", 2.4, 1.8),
                 ("chene_geant", (20, 30), "foret", 3, 2.), ("aiguille", (16, 34), "foret", 4, 9.), ("champignon_cone", (16, 30), "foret", 4, 2.), ("tronc_couche", (18, 28), "foret", 4, .9), ("sequoia", (16, 34), "foret", 9, 2.4),
-                ("champignon_cloche", (9, 18), "automne", 12, 2.5), ("fougere", (7, 13), "foret", 34, 2.5), ("fleur_geante", (8, 14), "foret", 5, 1.5), ("rocher_fendu", (5, 9), "foret", 10, 9.), ("champignon_plat", (5, 9), "foret", 22, 2.5), ("chene_geant", (7, 11), "foret", 36, 2.5)],
+                ("champignon_cloche", (9, 18), "automne", 12, 2.5), ("fougere", (7, 13), "foret", 34, 2.5), ("fleur_geante", (8, 14), "foret", 5, 1.5), ("rochers", (4, 9), "foret", 14, 9.), ("palmier", (14, 22), "foret", 1.5, 1.6), ("buisson", (3, 6), "foret", 20, 2.5), ("champignon_plat", (5, 9), "foret", 22, 2.5), ("chene_geant", (7, 11), "foret", 36, 2.5)],
         semis=[("short_grass", .22, None), ("fern", .14, None), ("large_fern", .05, None), ("azalea", .012, None), ("flowering_azalea", .012, None), ("red_mushroom", .006, None), ("moss_carpet", .05, None)],
-        grains=[("shroomlight", .0025), ("mossy_cobblestone", .02)], ambiance=dict(ambiance="jour", brume=.0016)),
+        grains=[("shroomlight", .0025), ("mossy_cobblestone", .02)], ambiance=dict(ambiance="jour", brume=.0016),
+        batis=[("tour_ruinee", (34, 48), "mousse", .22), ("temple_rond", (24, 32), "mousse", .22), ("tete_geante", (28, 40), "mousse", .22), ("arches", (24, 34), "mousse", .18), ("portail", (26, 34), "mousse", .12)]),
     "recif_onirique": Biome(
         falaise=["obsidian", "black_concrete", "purple_terracotta", "blackstone", "blue_terracotta", "crying_obsidian", "purple_concrete", "orange_terracotta"],
         dessus=["black_concrete", "orange_terracotta", "yellow_terracotta", "purple_terracotta", "blackstone", "brown_terracotta", "honeycomb_block"],
         assets=[("corail_main", (64, 92), "crepuscule", 1.5, 2.5), ("voile_de_verre", (44, 84), "prisme", 1.6, 3.), ("cristaux", (24, 44), "prisme", 2.2, 3.), ("corail_main", (20, 36), "crepuscule", 3, 3.), ("corail_eventail", (18, 30), "braise", 3.5, 3.),
-                ("corail_tubes", (12, 24), "crepuscule", 5, 3.), ("corail_eventail", (10, 18), "crepuscule", 9, 3.), ("cristaux", (7, 14), "crepuscule", 16, 4.), ("corail_main", (8, 14), "ambre", 12, 4.), ("corail_tubes", (6, 10), "feerie", 24, 4.), ("fougere", (5, 9), "pale", 26, 3.)],
+                ("corail_tubes", (12, 24), "crepuscule", 5, 3.), ("corail_eventail", (10, 18), "crepuscule", 9, 3.), ("cristaux", (7, 14), "crepuscule", 16, 4.), ("corail_main", (8, 14), "ambre", 12, 4.), ("corail_tubes", (6, 10), "feerie", 24, 4.), ("bulbes", (9, 16), "crepuscule", 9, 3.), ("fougere", (5, 9), "crepuscule", 26, 3.)],
         semis=[("dead_brain_coral_fan[waterlogged=false]", .10, None), ("dead_tube_coral_fan[waterlogged=false]", .06, None), ("amethyst_cluster[facing=up]", .02, None), ("candle[candles=3,lit=true]", .004, None)],
         grains=[("pearlescent_froglight", .005), ("magenta_stained_glass", .02), ("purple_stained_glass", .03), ("ochre_froglight", .003)], grains_falaise=[("amethyst_block", .03), ("magenta_stained_glass", .01)],
-        coeur="blackstone", amplitude=24, etire=1.8, ambiance=dict(ambiance="couchant", brume=.0007)),
+        coeur="blackstone", amplitude=24, etire=1.8, ambiance=dict(ambiance="couchant", brume=.0007),
+        batis=[("portail", (28, 40), "end", .20), ("monument_flottant", (34, 48), "end", .20), ("arches", (24, 34), "end", .18), ("main_geante", (28, 40), "end", .15)]),
     "hautes_terres": Biome(
         falaise=["orange_terracotta", "brown_terracotta", "purple_terracotta", "orange_terracotta", "blue_terracotta", "acacia_planks", "red_terracotta", "yellow_terracotta", "black_terracotta"],
         dessus=["end_stone", "end_stone_bricks", "lime_terracotta", "end_stone", "orange_terracotta", "yellow_terracotta", "green_terracotta"],
-        assets=[("rocher_fendu", (24, 40), "braise", 1.8, 3.5), ("champignon_disque", (24, 40), "fauve", 1.5, 3.), ("arbre_mort", (26, 44), "braise", 2, 3.), ("parasol", (22, 34), "fauve", 1, 2.5), ("calice", (22, 38), "fauve", .8, 3.),
-                ("aiguille", (14, 34), "fauve", 4, 9.), ("champignon_disque", (8, 16), "fauve", 5, 4.), ("rocher_fendu", (6, 12), "braise", 8, 5.), ("chene_geant", (9, 15), "crepuscule", 3, 2.5), ("arbre_mort", (8, 16), "braise", 12, 4.), ("fougere", (4, 6), "fauve", 24, 3.)],
+        assets=[("rocher_fendu", (24, 40), "braise", 1.8, 3.5), ("champignon_disque", (24, 40), "fauve", 1.5, 3.), ("arbre_mort", (26, 44), "braise", 2, 3.), ("parasol", (22, 34), "savane", 1.4, 2.5), ("calice", (22, 38), "fauve", .8, 3.), ("orgues", (12, 24), "fauve", 1.6, 9.),
+                ("aiguille", (14, 34), "fauve", 4, 9.), ("champignon_disque", (8, 16), "fauve", 5, 4.), ("rocher_fendu", (6, 12), "braise", 8, 5.), ("chene_geant", (9, 15), "crepuscule", 3, 2.5), ("arbre_mort", (8, 16), "braise", 12, 4.), ("fougere", (4, 6), "savane", 14, 3.), ("buisson", (3, 5), "savane", 16, 3.), ("rochers", (3, 6), "fauve", 12, 6.)],
         semis=[("dead_bush", .10, None), ("dead_horn_coral_fan[waterlogged=false]", .05, None), ("lime_carpet", .02, None)], grains=[("lime_stained_glass", .09), ("yellow_stained_glass", .04), ("ochre_froglight", .004)], grains_falaise=[("honeycomb_block", .012)],
-        coeur="terracotta", tache=12, etire=2.8, colonnes=1.6, pente=1.3, amplitude=52, ambiance=dict(ambiance="couchant", brume=.0007)),
+        coeur="terracotta", tache=12, etire=2.8, colonnes=1.6, pente=1.3, amplitude=52, ambiance=dict(ambiance="couchant", brume=.0007),
+        batis=[("crane", (16, 24), "savane", .25), ("arches", (26, 36), "badlands", .18), ("tour_orque", (32, 42), "badlands", .20), ("hutte_orque", (18, 22), "badlands", .20), ("epee_geante", (34, 50), "basalte", .10), ("obelisque", (24, 34), "badlands", .15)]),
     "jungle_abyssale": Biome(
         falaise=["blackstone", "dark_prismarine", "deepslate", "blue_terracotta", "warped_wart_block", "cyan_terracotta", "black_concrete", "warped_planks"],
         dessus=["warped_nylium", "dark_prismarine", "warped_wart_block", "warped_nylium", "blue_terracotta", "prismarine"],
         assets=[("banian", (50, 76), "abysse", .9, 2.), ("parasol", (34, 56), "crepuscule", 2.2, 2.5), ("saule", (22, 34), "feerie", 2, 2.), ("chene_geant", (22, 34), "feerie", 2.2, 2.5), ("aiguille", (24, 48), "feerie", 2.2, 9.), ("champignon_cloche", (18, 30), "crepuscule", 2.5, 2.5),
-                ("parasol", (13, 22), "crepuscule", 6, 3.), ("saule", (9, 16), "feerie", 16, 3.), ("champignon_cloche", (6, 13), "cerisier", 12, 3.), ("corail_tubes", (6, 10), "feerie", 14, 3.), ("fougere", (6, 12), "feerie", 40, 3.), ("chene_geant", (7, 12), "crepuscule", 9, 3.), ("fleur_geante", (8, 13), "crepuscule", 7, 2.)],
+                ("parasol", (13, 22), "crepuscule", 6, 3.), ("saule", (9, 16), "feerie", 16, 3.), ("champignon_cloche", (6, 13), "cerisier", 12, 3.), ("corail_tubes", (6, 10), "feerie", 14, 3.), ("fougere", (6, 12), "feerie", 40, 3.), ("chene_geant", (7, 12), "crepuscule", 9, 3.), ("fleur_geante", (8, 13), "crepuscule", 7, 2.), ("bulbes", (8, 15), "feerie", 7, 3.), ("orgues", (12, 24), "feerie", 1.5, 9.), ("buisson", (3, 6), "abysse", 18, 3.)],
         semis=[("warped_roots", .22, ["warped_nylium"]), ("nether_sprouts", .16, ["warped_nylium"]), ("warped_fungus", .02, ["warped_nylium"]), ("glow_lichen[down=true]", .03, None), ("sea_pickle[pickles=3,waterlogged=false]", .01, None)],
-        grains=[("shroomlight", .005), ("verdant_froglight", .003), ("sea_lantern", .002)], grains_falaise=[("prismarine_bricks", .02), ("verdant_froglight", .001)], coeur="deepslate", amplitude=40, lianes=(60, 14, ["cyan_stained_glass_pane"], "shroomlight"), ambiance=dict(ambiance="abysse", brume=.0022)),
+        grains=[("shroomlight", .005), ("verdant_froglight", .003), ("sea_lantern", .002)], grains_falaise=[("prismarine_bricks", .02), ("verdant_froglight", .001)], coeur="deepslate", amplitude=40, lianes=(60, 14, ["cyan_stained_glass_pane"], "shroomlight"), ambiance=dict(ambiance="abysse", brume=.0022),
+        batis=[("temple_rond", (28, 38), "difforme", .20), ("portail", (28, 38), "sculk", .20), ("hibou", (30, 42), "difforme", .15), ("colonnade", (18, 24), "difforme", .18), ("tete_geante", (30, 40), "sculk", .15)]),
 }
 
 # -- reliefs ------------------------------------------------------------------------------------------------------------
@@ -191,6 +196,54 @@ def poser_terrain(b, h, biome, graine=0, bord=None):
     return h, pente
 
 
+def amenager(h, biome, graine=0, origine=(0, 0), marge=6, batis=None):
+    """Choisit la place des lieux bâtis du biome et aplanit le terrain dessous, en pente douce tout autour.
+    Renvoie (hauteurs, [(asset, x, y, z, tour)]). batis : nombre de lieux imposé, sinon selon les densités du biome."""
+    rng, h, poses = np.random.default_rng(graine + 501), h.copy(), []
+    if not biome.batis or batis == 0:
+        return h, poses
+    if batis is None:
+        n = [e[3] * h.size / 1e4 for e in biome.batis]
+        choix = [e for e, k in zip(biome.batis, n) for _ in range(int(k) + (rng.random() < k % 1))]
+    else:
+        choix = [biome.batis[(graine + i) % len(biome.batis)] for i in range(batis + len(biome.batis) - 1)]
+    for k, e in enumerate(sorted(choix, key=lambda q: -q[1][1]) if batis is None else choix):
+        if len(poses) == batis:
+            break
+        for haut in (int(rng.integers(e[1][0], e[1][1] + 1)), e[1][0]):     # trop large pour la tuile : sa plus petite taille, puis le lieu suivant
+            a = asset(e[0], haut, e[2], graine * 7 + k, **(e[4] if len(e) > 4 else {}))
+            r = int(max(-a.o[0], a.o[0] + a.dim[0], -a.o[2], a.o[2] + a.dim[2])) + 1
+            m, meilleur = r + marge, None
+            if 2 * m < min(h.shape):
+                break
+        else:
+            continue
+        for _ in range(60):
+            x, z = int(rng.integers(m, h.shape[0] - m)), int(rng.integers(m, h.shape[1] - m))
+            if any((x - u) ** 2 + (z - v) ** 2 < (r + q + 8) ** 2 for u, v, q in ((p[1], p[3], p[5]) for p in poses)):
+                continue
+            c = h[x - r:x + r + 1, z - r:z + r + 1]
+            s = c.std() + .02 * max(0, (biome.eau or -99) + 2 - np.median(c)) * 99
+            if meilleur is None or s < meilleur[0]:
+                meilleur = (s, x, z, float(np.median(c)))
+        if meilleur is None:
+            continue
+        _, x, z, y = meilleur
+        y = round(y)
+        i, j = np.ogrid[:h.shape[0], :h.shape[1]]
+        d = np.maximum(np.hypot(i - x, j - z) + 2.5 * fbm(i, 0, j, 11, 2, graine + k), 0)
+        w = _lisse(1 - (d - r - 1) / (r * .45 + 5))
+        h = h * (1 - w) + (y - .01) * w
+        poses.append((a, x, y, z, int(rng.integers(4)), r))
+    return h, [(a, x + origine[0], y + 1, z + origine[1], t, r) for a, x, y, z, t, r in poses]
+
+
+def _poser_batis(b, poses):
+    """Pose les lieux ; leurs assises descendent jusqu'au terrain."""
+    for a, x, y, z, t, r in poses:
+        b.coller(a, x, y, z, t)
+
+
 def _bibliotheque(biome, graine, variantes=3):
     r = []
     for n, e in enumerate(biome.assets):
@@ -201,7 +254,7 @@ def _bibliotheque(biome, graine, variantes=3):
     return r
 
 
-def semer_assets(b, h, pente, biome, graine=0, bib=None, densite=1., dedans=True, marge=1):
+def semer_assets(b, h, pente, biome, graine=0, bib=None, densite=1., dedans=True, marge=1, lieux=()):
     """Sème les assets du biome, des plus grands aux plus petits : les couronnes des géants ne se mêlent pas, les petits poussent dessous."""
     rng = np.random.default_rng(graine + 77)
     bib = bib or _bibliotheque(biome, graine)
@@ -209,6 +262,10 @@ def semer_assets(b, h, pente, biome, graine=0, bib=None, densite=1., dedans=True
     couronne, tronc = np.zeros((nx, nz), bool), np.zeros((nx, nz), bool)
     ii, kk = np.ogrid[:nx, :nz]
     poses, hors = [], b.hors
+    for a, x, _, z, _, r in lieux:                                   # rien ne pousse au milieu d'une ruine
+        d2 = (ii - x + int(b.o[0])) ** 2 + (kk - z + int(b.o[2])) ** 2
+        tronc |= d2 <= (r * .92) ** 2
+        couronne |= d2 <= (r + 7) ** 2
     ordre = sorted(range(len(bib)), key=lambda i: -biome.assets[i][1][1])
     plat = nd.uniform_filter(pente, 5)
     for i in ordre:
@@ -260,15 +317,15 @@ def _semis(b, h, biome, graine):
     noms = np.array(b.noms())
     pleins = np.array([est_plein(n) for n in noms])
     libre = (b.a[x, y + 1, z] == 0) & pleins[b.a[x, y, z]]
-    from .controle import _PLANTES, _SOL
+    from .controle import sols
     for n, (bloc, part, sur) in enumerate(biome.semis):
         nom = bloc.split("[")[0]
-        if sur is None and _PLANTES.match(nom):
-            sur = list(_SOL) + (["terracotta", *(k for k in noms if k.endswith("terracotta"))] if nom == "dead_bush" else [])
+        tient = sols(nom)                                              # une plante ne va que là où elle tient en jeu
+        sur = tient if sur is None else [q for q in sur if tient is None or q in tient]
         p = blanc(x, n, z, graine + 400) < part * np.clip(1 + 2.2 * fbm(x, 0, z, 9, 2, graine + 420 + n), 0, 3)
         m = libre & p
         if sur is not None:
-            m &= np.isin(noms, sur)[b.a[x, y, z]]
+            m &= np.isin(noms, list(sur))[b.a[x, y, z]]
         if nom == "large_fern":
             m &= (y + 2 < b.dim[1])
             m[m] = b.a[x[m], y[m] + 2, z[m]] == 0
@@ -279,15 +336,16 @@ def _semis(b, h, biome, graine):
         libre &= ~m
 
 
-def _habiller(b, h, pente, B, graine, bib, densite, dedans):
+def _habiller(b, h, pente, B, graine, bib, densite, dedans, lieux=()):
     from .finition import finir
-    poses = semer_assets(b, h, pente, B, graine, bib, densite, dedans)
+    _poser_batis(b, lieux)
+    poses = semer_assets(b, h, pente, B, graine, bib, densite, dedans, lieux=lieux)
     _semis(b, h, B, graine)
     if B.lianes:
         n, l, blocs, bout = B.lianes
         fils(b, int(n * h.size / 1e4), l, blocs, bout, np.random.default_rng(graine), y_min=float(h.min()) + 4, serre=.6)
     finir(b, miettes=2)
-    b.poses = poses
+    b.poses = poses + [(a.nom.rsplit("_", 1)[0], x, y, z, a.dim[1]) for a, x, y, z, _, _ in lieux]
     return b
 
 
@@ -295,8 +353,9 @@ def _biome(x):
     return BIOMES[x] if isinstance(x, str) else x
 
 
-def prefab(biome, relief="colline", taille=96, graine=0, fond=None, ciel=None, densite=1., bib=None, raccord=20, version_mc=None):
-    """Tuile carrée. relief : nom dans RELIEFS ou fonction (u, v, x, z, graine, amplitude) -> hauteur, u et v allant de -1 à 1."""
+def prefab(biome, relief="colline", taille=96, graine=0, fond=None, ciel=None, densite=1., bib=None, raccord=20, version_mc=None, batis=0):
+    """Tuile carrée. relief : nom dans RELIEFS ou fonction (u, v, x, z, graine, amplitude) -> hauteur, u et v allant de -1 à 1.
+    batis : nombre de lieux du biome (ruines, statues) à y poser."""
     B, nom = _biome(biome), biome if isinstance(biome, str) else "biome"
     f = RELIEFS[relief] if isinstance(relief, str) else relief
     if relief == "lac" and B.eau is None:
@@ -309,18 +368,20 @@ def prefab(biome, relief="colline", taille=96, graine=0, fond=None, ciel=None, d
     w = _lisse((demi - np.maximum(np.abs(U), np.abs(V))) / raccord)
     e = _profil(U, demi) + _profil(V, demi) - _profil(demi, demi)
     h = e + w * f(U / demi, V / demi, X.astype(float), Z.astype(float), graine * 101 + 7, B.amplitude)
-    grand = max([a[1][1] for a in B.assets] + [0]) * 1.2 + 6
+    h1, lieux = amenager(h, B, graine, (int(x[0]), int(x[0])), raccord // 2, batis)
+    h = h + (h1 - h) * _lisse((demi - np.maximum(np.abs(U), np.abs(V))) / (raccord // 2))       # le terrassement s'éteint avant le bord
+    grand = max([a[1][1] for a in B.assets] + [p[0].dim[1] for p in lieux] + [0]) * 1.2 + 6
     fond = int(np.floor(h.min())) - 6 if fond is None else fond
     ciel = int(np.ceil(h.max() + grand)) if ciel is None else ciel
     b = Build(f"{nom}_{relief if isinstance(relief, str) else 'libre'}_{graine}", (int(x[0]), int(x[-1])), (min(fond, -12), ciel), (int(x[0]), int(x[-1])), version_mc, graine=graine)
     # coordonnées symétriques du bord : identiques des deux côtés d'une jonction, quel que soit le sens
     a, bb = np.maximum(np.abs(U), np.abs(V)), np.minimum(np.abs(U), np.abs(V))
     h, p = poser_terrain(b, h, B, graine, (w, bb, (demi - a) * .5))
-    _habiller(b, h, p, B, graine, bib, densite, True)
+    _habiller(b, h, p, B, graine, bib, densite, True, lieux)
     return b
 
 
-def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1., bib=None, fond=8, version_mc=None):
+def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1., bib=None, fond=8, version_mc=None, batis=None):
     """Carte d'un seul tenant. relief : fonction (x, z) -> hauteurs ; sinon crêtes, vallées et plateaux du biome."""
     B, nom = _biome(biome), biome if isinstance(biome, str) else "biome"
     x, z = np.arange(largeur) - largeur // 2, np.arange(profondeur) - profondeur // 2
@@ -331,10 +392,11 @@ def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1.,
         h = B.amplitude * (2.1 * (m - .30)) * _lisse(val * 7 + .12) + 5 * fbm(X, 0, Z, 24, 3, graine + 4)
     else:
         h = np.broadcast_to(relief(X, Z), X.shape).astype(float)
-    grand = max([a[1][1] for a in B.assets] + [0]) * 1.2 + 6
+    h, lieux = amenager(h, B, graine, (int(x[0]), int(z[0])), 6, batis)
+    grand = max([a[1][1] for a in B.assets] + [p[0].dim[1] for p in lieux] + [0]) * 1.2 + 6
     b = Build(f"{nom}_carte", (int(x[0]), int(x[-1])), (int(np.floor(h.min())) - fond, int(np.ceil(h.max() + grand))), (int(z[0]), int(z[-1])), version_mc, graine=graine)
     h, p = poser_terrain(b, h, B, graine)
-    return _habiller(b, h, p, B, graine, bib, densite, False)
+    return _habiller(b, h, p, B, graine, bib, densite, False, lieux)
 
 
 def mosaique(tuiles, colonnes=None, nom="mosaique", tours=None):
