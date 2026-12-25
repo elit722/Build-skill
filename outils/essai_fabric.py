@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -62,7 +63,7 @@ def serveur_fabric(mc, dossier):
     return s
 
 
-def comparer(vol, monde, etats, r, titre):
+def comparer(vol, monde, etats, r, titre, ancien=False):
     att_e, vu_e = [_essentiel(e) for e in vol.etats], [_essentiel(e) for e in etats]
     t = {n: i for i, n in enumerate(dict.fromkeys(["air", *att_e, *vu_e]))}
     att, vu, rev = np.array([t[e] for e in att_e])[vol.a], np.array([t[e] for e in vu_e])[monde], list(t)
@@ -73,14 +74,19 @@ def comparer(vol, monde, etats, r, titre):
     # l'herbe et les lianes vivent pendant l'essai
     vit = lambda a, b: {lire_etat(a)[0], lire_etat(b)[0]} in ({"grass_block", "dirt"}, {"vine"}, {"vine", "air"})
     grave = {k: n for k, n in paires.items() if not vit(*k)}
-    n = int((att != 0).sum())
-    r.dire("ERREUR" if grave else "INFO", f"{titre} : {n - sum(grave.values()) if grave else n} blocs sur {n} collés à l'identique")
+    # WorldEdit 7.2 pose le haut d'une grande plante avant son pied quand ils sont dans deux tranches de 16 blocs
+    hauts = {k: n for k, n in grave.items() if ancien and k[0].endswith("[half=upper]") and k[1] == "air"}
+    n, perdus = int((att != 0).sum()), sum(grave.values())
+    r.dire("ERREUR" if len(grave) > len(hauts) else "INFO", f"{titre} : {n - perdus} blocs sur {n} collés à l'identique")
+    if hauts:
+        r.dire("ALERTE", f"{titre} : WorldEdit a perdu le haut de {sum(hauts.values())} grande(s) plante(s)")
+        grave = {k: n for k, n in grave.items() if k not in hauts}
     for (a, b), c in sorted(grave.items(), key=lambda q: -q[1])[:12]:
         r.dire("INFO", f"   {c} × {a} → {b}")
 
 
 def deplacer(source, copie, dx, dy):
-    """Copie d'un .schem dont l'origine enregistrée est (dx, dy, 0) : `//paste -o` la colle là. Pour WorldEdit avant la 7.3, sans //placement."""
+    """Copie d'un .schem dont l'origine enregistrée est (dx, dy, 0) : `//paste -o` la colle là. Pour WorldEdit avant la 7.3 : la console ne peut pas y choisir de position."""
     nom, r = nbt.lire(Path(source).read_bytes())
     r["Offset"] = r["Offset"] + np.array([dx, dy, 0], np.int32)
     Path(copie).write_bytes(nbt.ecrire(r, nom))
@@ -112,7 +118,7 @@ def main():
     def ordre(commande, motif, delai=90):
         t0 = time.time()
         s.dire(commande)
-        l = s.attendre(motif + r"|(?i:does not exist|unknown|you need|invalid|error)", delai)
+        l = s.attendre(motif + r"|(?i:does not exist|unknown|you need|invalid|error|selection first|clipboard is empty|player is required)", delai)
         print(f"{commande} : {time.time() - t0:.0f} s", flush=True)
         if not re.search(motif, l):
             r.dire("ERREUR", f"{a.version} : « {commande} » : {l.strip()[:200]}")
@@ -123,14 +129,14 @@ def main():
         s.jalon()
         ordre("//world world_minecraft:overworld", "(?i)world override")
         for i in range(len(vols)):
-            if place:
-                ordre(f"//placement world {i * ECART},{HAUT},0", "Now placing")
+            if place:                                                   # depuis la console, WorldEdit 7.3 colle toujours à la position 1
+                ordre(f"//pos1 {i * ECART},{HAUT},0", "position set to")
             ordre(f"schem load essai{i}", "Paste it with")
             for _ in range(1 if place else 2):                          # WorldEdit 7.2 pose parfois une plante avant son support : le second collage la remet
-                ordre("//paste" + (" -o" if not place else "") + ("" if sites[i] else " -a"), "has been pasted", 90 + vols[i].a.size // 20000)
+                ordre("//paste" + (" -o" if not place else "") + ("" if sites[i] else " -a"), "has been pasted", 90 + vols[i].a.size // 50000)
             if i in tournes:
                 ordre("//rotate 90", "rotated")
-                ordre(f"//placement world {i * ECART},{HAUT},{ECART}", "Now placing")
+                ordre(f"//pos1 {i * ECART},{HAUT},{ECART}", "position set to")
                 ordre("//paste", "has been pasted")
         if a.mod:
             s.dire(f"execute positioned 0 0 {4 * ECART} run forceload add ~-80 ~-80 ~80 ~80")
@@ -141,13 +147,18 @@ def main():
         s.dire("save-all flush")
         s.attendre(r"Saved the (game|world)", 300)
     finally:
-        s.arreter()
+        try:                                                            # WorldEdit empêche parfois le serveur de finir ; le monde est déjà sauvegardé
+            s.dire("stop")
+            s.p.wait(20)
+        except (OSError, subprocess.TimeoutExpired):
+            s.p.kill()
+            s.p.wait()
         print("\n".join(l[:220] for l in s.journal if re.search(r"(?i)worldedit|error|exception|clipboard|pasted|placing|override|structure|unknown", l)))
     for i, vol in enumerate(vols):
         titre = f"{a.version} WorldEdit, {Path(a.fichiers[i]).name}"
         o = np.asarray(vol.o) + (i * ECART, HAUT, 0)
         monde, etats = lire_monde(s.d / "world", vol.v, o, o + vol.taille - np.array([1, 1, 1]))
-        comparer(vol, monde, etats, r, titre)
+        comparer(vol, monde, etats, r, titre, ancien=not place)
         if i in tournes:                                                # un quart de tour envoie (x, z) sur (-z, x) : une tuile de 80 va alors de -39 à 40
             X, Y, Z = vol.taille
             o = np.array([i * ECART - vol.o[2] - Z + 1, HAUT + vol.o[1], ECART + vol.o[0]])

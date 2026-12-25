@@ -1,6 +1,7 @@
 name: Essai Fabric et WorldEdit
 
 # Colle de vrais .schem avec WorldEdit et génère une structure rangée dans un mod, dans un serveur Fabric.
+# Avant la 1.20.1, WorldEdit pour Fabric refuse d'être piloté depuis la console : pas d'essai possible.
 # Contrat de Minecraft accepté par le propriétaire du dépôt pour ces tests (voir verifier.yml).
 on:
   push:
@@ -23,7 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: "1.16.5", sujet: courant }
           - { version: "1.20.1", sujet: courant }
           - { version: "1.21", sujet: courant }
           - { version: "1.21", sujet: citadelle }
@@ -45,5 +45,5 @@ jobs:
           python -m buildkit fabriquer exemples/auberge.py --versions $V --sans-rendu
       - name: Coller avec WorldEdit, générer depuis un mod
         run: |
-          mod=""; if [ $V != 1.16.5 ] && [ $SUJET = courant ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
+          mod=""; if [ $SUJET = courant ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
           python -u outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
