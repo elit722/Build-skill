@@ -302,7 +302,8 @@ def semer_assets(b, h, pente, biome, graine=0, bib=None, densite=1., dedans=True
                 couronne |= d2 <= (ex * .95 + 2) ** 2
             poses.append((e[0], x + int(b.o[0]), y, z + int(b.o[2]), H))
             fait += 1
-    b.hors = hors                                                    # une couronne coupée au bord d'une carte est voulue
+    if not dedans:
+        b.hors = hors                                                # une couronne coupée au bord est alors voulue
     return poses
 
 
@@ -381,8 +382,10 @@ def prefab(biome, relief="colline", taille=96, graine=0, fond=None, ciel=None, d
     return b
 
 
-def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1., bib=None, fond=8, version_mc=None, batis=None):
-    """Carte d'un seul tenant. relief : fonction (x, z) -> hauteurs ; sinon crêtes, vallées et plateaux du biome."""
+def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1., bib=None, fond=8, version_mc=None, batis=None, coupe=False):
+    """Carte d'un seul tenant. relief : fonction (x, z) -> hauteurs ; sinon crêtes, vallées et plateaux du biome.
+
+    coupe=True : les grands arbres vont jusqu'au bord et y sont tranchés, comme dans un morceau découpé d'un monde plus grand."""
     B, nom = _biome(biome), biome if isinstance(biome, str) else "biome"
     x, z = np.arange(largeur) - largeur // 2, np.arange(profondeur) - profondeur // 2
     X, Z = np.meshgrid(x.astype(float), z.astype(float), indexing="ij")
@@ -396,7 +399,7 @@ def carte(biome, largeur=224, profondeur=224, graine=0, relief=None, densite=1.,
     grand = max([a[1][1] for a in B.assets] + [p[0].dim[1] for p in lieux] + [0]) * 1.2 + 6
     b = Build(f"{nom}_carte", (int(x[0]), int(x[-1])), (int(np.floor(h.min())) - fond, int(np.ceil(h.max() + grand))), (int(z[0]), int(z[-1])), version_mc, graine=graine)
     h, p = poser_terrain(b, h, B, graine)
-    return _habiller(b, h, p, B, graine, bib, densite, False, lieux)
+    return _habiller(b, h, p, B, graine, bib, densite, not coupe, lieux)
 
 
 def mosaique(tuiles, colonnes=None, nom="mosaique", tours=None):

@@ -111,7 +111,7 @@ Une entrée d'`assets` : `(famille, (h_min, h_max), thème, nombre pour 100 × 1
 - Toutes les tuiles d'une même taille ont **le même bord** sur leurs quatre côtés : elles se posent côte à côte, dans n'importe quel ordre et quel sens, même entre biomes différents. La hauteur 0 est la surface du bord.
 - Varie les reliefs : une crête ou un gouffre pour trois tuiles calmes. Tourne-les pour casser la répétition.
 - `--batis 1` ajoute une ruine ou une statue sur une terrasse raccordée au terrain. Garde aussi des tuiles sans rien : un lieu se remarque s'il est entouré de vide.
-- `mosaique(tuiles, 3, tours=[0, 1, 3, ...])` assemble en Python ; `carte(...)` évite tout raccord et donne de plus grands mouvements de terrain.
+- `mosaique(tuiles, 3, tours=[0, 1, 3, ...])` assemble en Python ; `carte(...)` évite tout raccord et donne de plus grands mouvements de terrain. Aucun arbre n'y est coupé au bord ; `coupe=True` les laisse aller jusqu'au bord, pour prolonger un terrain existant.
 - Une carte de 240 × 240 fait 2 à 4 millions de blocs et se calcule en quelques secondes. Au-delà de 400, découpe : l'image de contrôle devient lente et WorldEdit aussi.
 
 ## Juger
