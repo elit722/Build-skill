@@ -370,6 +370,7 @@ AMBIANCES = {
     "couchant": (15, -62, (3.1, 1.55, .62), (.11, .17, .42), (.95, .50, .28), (.46, .46, .72), (.30, .20, .20), (2.0, 1.2, .52)),
     "nuit": (42, -50, (.13, .19, .36), (.006, .012, .04), (.03, .05, .11), (.075, .10, .20), (.03, .04, .08), (2.6, 1.5, .62)),
     "brume": (34, -40, (1.3, 1.25, 1.15), (.50, .58, .66), (.70, .75, .78), (.72, .78, .86), (.40, .40, .40), (1.4, .9, .45)),
+    "abysse": (40, -45, (.80, 1.0, 1.55), (.05, .09, .25), (.20, .29, .54), (.27, .35, .64), (.10, .12, .22), (2.4, 1.4, .6)),
 }
 _LUM = {"glowstone": 15, "sea_lantern": 15, "lantern": 15, "torch": 14, "shroomlight": 15, "froglight": 15, "end_rod": 14, "campfire": 15,
         "lava": 15, "jack_o_lantern": 15, "beacon": 15, "fire": 15, "magma_block": 5, "redstone_lamp": 15, "candle": 12, "copper_bulb": 15,
@@ -389,7 +390,8 @@ def _lumiere(e):
 
 class Scene:
     """Build prêt à photographier. sol : pose un terrain plat au niveau 0 ; teinte_sol : bloc du dessus de ce terrain.
-    socle : le build apporte son propre terrain, le sol plat ne commence qu'à ses bords."""
+    socle : le build apporte son propre terrain, le sol plat ne commence qu'à ses bords ; socle="fond" : et il est à la
+    hauteur du bloc le plus bas (cartes, biomes, sites entiers)."""
 
     def __init__(self, b, sol=True, teinte_sol="grass_block", socle=False):
         from scipy.ndimage import distance_transform_cdt, label
@@ -402,6 +404,8 @@ class Scene:
         etats = [b.etats[u] for u in utiles]
         self.taille = np.array(self.a.shape, float)
         self.sol = float(max(-lo[1] - b.o[1], 0)) if sol else -1.
+        if socle == "fond":
+            self.sol = 0.
         n = int(min(max(self.sol, 1), self.a.shape[1]))
         zone, _ = label(np.pad(self.a[:, n - 1] == 0, 1, constant_values=True))
         self.terre = (zone == zone[0, 0])[1:-1, 1:-1]
@@ -439,7 +443,7 @@ class Scene:
     def vue(self, azimut=35., elevation=25., taille=(1200, 900), zoom=1., cible=None, ortho=False, ouverture=38., silhouette=False, distance=None,
             oeil=None, ambiance="jour", soleil=None, brume=None, exposition=1.):
         """azimut : 0 = on regarde la face sud, 90 = la face est. oeil=(x, y, z) en cellules pour une vue à hauteur de joueur.
-        ambiance : jour, couchant, nuit, brume. soleil : (azimut, hauteur) en degrés, sinon placé derrière l'épaule du photographe."""
+        ambiance : jour, couchant, nuit, brume, abysse (nuit bleue). soleil : (azimut, hauteur) en degrés, sinon placé derrière l'épaule du photographe."""
         W, H = taille
         ss = 2 if W * H <= 1.3e6 else 1
         W, H = W * ss, H * ss
