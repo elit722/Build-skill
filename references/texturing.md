@@ -27,7 +27,7 @@ nuancer(b, "deepslate_tiles", "ardoise", relief=.6, bruit=.5, echelle=6)
 lierre(b, .2, 7)
 ```
 
-`GAMMES` contient : pierre, pierre_brute, ardoise, claire, gres, enduit, bois_sombre, bois_chaud, laque, tuile, jade, cuivre, or, mousse. Compose la tienne avec `python -m buildkit blocs <motif>`, qui donne la couleur moyenne. Une gamme dont deux voisins sautent de teinte fait des confettis : retire le bloc fautif.
+`GAMMES` contient : pierre, pierre_brute, ardoise, claire, gres, enduit, bois_sombre, bois_chaud, laque, tuile, jade, cuivre, or, mousse. Compose la tienne avec `python -m buildkit blocs <motif>`, qui donne la couleur moyenne, ou laisse `gamme` (`buildkit.gammes`) suivre un dégradé relevé sur une image : `gamme(["#1a1030", "#8a2f9c", "#f4e6c8"], 8)`. Une gamme dont deux voisins sautent de teinte fait des confettis : retire le bloc fautif.
 
 Roche : la strate choisit la famille, le relief choisit la valeur (voir `colorer` dans `exemples/canyon.py`). Peau : `Echine.peau` fait des écailles sombres à la racine et claires à la pointe.
 

@@ -6,7 +6,9 @@ Défaut : **1.21**. Le moteur connaît toutes les versions finales de Java Editi
 
 `Build(..., version_mc="1.16.5")` valide les blocs pour cette version pendant l'écriture : fais-le quand la personne vise **une** version ancienne, et choisis ta palette dans ses blocs. Pour livrer un même build à plusieurs versions, écris-le en 1.21 et liste les versions dans `EXPORT`.
 
-À l'export, un bloc absent est remplacé par le plus proche : liste choisie à la main d'abord, puis même forme et couleur la plus proche. Chaque remplacement figure dans le rapport. **Relis cette liste** : si une matière principale change, regarde le rendu de cette version ou change la palette. S'il n'y a pas d'équivalent sûr, l'export s'arrête et nomme le bloc.
+À l'export, un bloc absent est remplacé par le plus proche : liste choisie à la main d'abord, puis même forme et couleur la plus proche. Chaque remplacement figure dans le rapport. **Relis cette liste** : si une matière principale change, regarde le rendu de cette version ou change la palette. S'il n'y a pas d'équivalent sûr, l'export s'arrête et nomme le bloc. Les petits décors de surface sans équivalent (pousses du Nether, coraux morts, cornichons de mer) sont simplement retirés, comme les plantes dont le sol a été remplacé.
+
+Assets, packs, tuiles et cartes se demandent dans une autre version avec `--versions 1.12.2`. Les couleurs y sont proches ; les biomes perdent une partie de leurs petites plantes.
 
 | Version | Fichier | Particularités |
 |---|---|---|

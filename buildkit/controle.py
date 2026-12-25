@@ -136,6 +136,12 @@ def sans_support(b, au_sol=None):
         if plante in noms:
             regles.append((plante, lambda n, p, q=plante: n == q, _voisins(np.isin(noms, list(sols(plante)))[a])["down"] | au_sol))
     r += [(f"{nom} sans support", sel(f) & ~ok) for nom, f, ok in regles]
+    if "vine" in noms:
+        occupe, tient = _voisins(sel(lambda n, p: n not in ("air", "water", "vine") and not _PLANTES.match(n))), np.zeros(a.shape, bool)
+        for face in ("north", "south", "east", "west", "up"):
+            m = sel(lambda n, p, q=face: n == "vine" and p.get(q) == "true")
+            tient |= m & (occupe[face] | _voisins(m)["up"])
+        r.append(("lianes sans rien derrière", sel(lambda n, p: n == "vine") & ~tient))
     for face in ("north", "south", "east", "west"):
         r.append(("échelles, torches ou panneaux muraux sans mur derrière",
                   sel(lambda n, p: (n == "ladder" or n.endswith("wall_torch") or forme(n) == "wall_sign") and p.get("facing") == face) & ~va[OPPOSE[face]]))

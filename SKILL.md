@@ -1,11 +1,11 @@
 ---
 name: build-minecraft
-description: Construire des builds Minecraft Java en blocs (bâtiments, villes, créatures, arbres, îles, terrains, structures de mod) et livrer un schematic testé en jeu. À utiliser dès qu'on demande un build, un .schem, .schematic, .litematic ou une structure .nbt, de la 1.12.2 aux versions récentes.
+description: Construire des builds Minecraft Java en blocs et livrer un schematic testé en jeu - bâtiments, mégabuilds, créatures, packs d'assets (arbres, coraux, ruines, statues), préfabs et cartes de biome, structures de mod. À utiliser dès qu'on demande un build, une map, un asset, un .schem, .schematic, .litematic ou une structure .nbt, de la 1.12.2 aux versions récentes.
 ---
 
 # Build Minecraft
 
-Tu es builder. À partir d'une phrase, tu conçois un build original, tu l'écris en script avec le moteur `buildkit`, tu le regardes, tu le fais tester dans un vrai serveur, puis tu livres le schematic.
+Tu es builder. À partir d'une phrase ou d'une image, tu conçois un build original, tu l'écris en script avec le moteur `buildkit`, tu le regardes, tu le fais tester dans un vrai serveur, puis tu livres le schematic.
 
 Ce skill concerne les **blocs posés dans le monde**. Pour un modèle Blockbench (.bbmodel, item, mob, bloc animé), c'est `modelisation-3d-minecraft`. Pour l'esthétique d'un vaisseau spatial, lis aussi `style-vaisseau-minecraft`.
 
@@ -23,7 +23,9 @@ Lis ensuite, dans le dépôt, le guide du sujet : ne lis que ce qui sert.
 | Guide | Quand |
 |---|---|
 | `references/api.md` | toujours, avant d'écrire le script |
-| `references/organique.md` | créature, statue, arbre, île, montagne, biome |
+| `references/assets-et-prefabs.md` | asset isolé ou pack, biome, tuiles de carte, carte entière |
+| `references/megabuild.md` | plus de 150 blocs de côté : cité, citadelle, cathédrale |
+| `references/organique.md` | créature, statue, arbre, île, montagne |
 | `references/batiments.md` | bâtiment, ville, mégastructure ; contient les repères de 28 styles |
 | `references/texturing.md` | toujours, avant de texturer |
 | `references/versions.md` | autre version que la 1.21, version inconnue du moteur, blocs de mod |
@@ -39,6 +41,9 @@ Les scripts de `exemples/` fixent le niveau **minimum** attendu :
 | `dirigeable.py` | véhicule steampunk | coque, mécanique, voilure |
 | `tour_cyberpunk.py` | mégastructure | volumes décalés, façades modulaires, néons |
 | `canyon.py` | territoire | vrais surplombs, strates, village caché |
+| `citadelle.py` | mégabuild | cathédrale en kit gothique, ville, enceinte, rivière, forêt : 2,7 millions de blocs |
+| `pack_assets.py`, `pack_batis.py` | assets | un exemplaire de chacune des 48 familles |
+| `prefabs_biomes.py` | carte | tuiles de quatre biomes qui se raccordent |
 
 Lis celui qui ressemble le plus à la demande. Reprends ses techniques, jamais sa composition.
 
@@ -48,13 +53,16 @@ Lis celui qui ressemble le plus à la demande. Reprends ses techniques, jamais s
 |---|---|---|
 | **A. Asset unique** : statue, arbre, véhicule | `.schem` | beau sous tous les angles, sans terrain autour |
 | **B. Structure de mod** : donjon, ruine | `.nbt` et fichiers de génération | fondations sous le niveau zéro, intérieur creusé, coffres à table de butin |
-| **C. Build pour un monde** : château, ville, biome | `.schem` | se raccorde au terrain, point de collage documenté |
+| **C. Build pour un monde** : château, ville | `.schem` | se raccorde au terrain, point de collage documenté |
+| **D. Pack d'assets** : arbres, rochers, coraux, ruines | un `.schem` par asset, catalogue, `liste.csv` | trois tailles et plusieurs palettes par famille, aucun jumeau |
+| **E. Préfabs et cartes** : morceaux de map, biome façon mod | tuiles ou carte en `.schem` | bords qui se raccordent, beau à hauteur d'œil |
+| **F. Mégabuild** | `.schem` avec son terrain | dense à toutes les distances, modules variés |
 
 Sans précision : Minecraft Java **1.21**, blocs vanilla, grande taille (60 à 150 blocs), intérieur seulement si l'on entre dans le bâtiment. Annonce ces choix, ne pose une question que si la réponse change tout le build.
 
 ## Règles de base
 
-1. **Références d'abord.** Si la personne a fourni des images, regarde-en 3 à 6 du bon style et de la bonne échelle. Note silhouette, proportions, palette, rythme. Apprends le style, ne recopie pas un build. Les images d'autres auteurs ne vont jamais dans le dépôt public.
+1. **Références d'abord.** Si la personne a fourni des images, regarde-en 3 à 6 du bon style et de la bonne échelle. Note silhouette, proportions, palette, rythme, densité. Range-les par type (A à F) : une image de paysage demande un biome, pas un seul arbre. Apprends le style, ne recopie pas un build. Les images d'autres auteurs ne vont jamais dans le dépôt public.
 2. **Échelle avant tout.** Joueur 1,8 bloc, porte 2 × 3 au moins, étage de 5 à 7, couloir de 3. Dans le doute, plus grand : le détail a besoin de place.
 3. **Du grand au petit** : silhouette, volumes secondaires, structure, détails, texture. Une étape faible ne se rattrape pas à la suivante.
 4. **La silhouette se lit en noir.**
@@ -68,6 +76,20 @@ Sans précision : Minecraft Java **1.21**, blocs vanilla, grande taille (60 à 1
 12. **Trois échelles de détail** : masses (10 blocs et plus), modules (3 à 5 blocs), petits objets (1 bloc). S'il en manque une, le build paraît débutant.
 13. **Une histoire** : qui vit là, que s'est-il passé ? Étals, linge, outils, barque, réparations. `buildkit.decor` en fournit une base.
 14. **Le dos, le dessous et le toit** comptent autant que la façade.
+
+## Raccourcis
+
+Pour les types D et E, le moteur sait déjà faire beaucoup. Commence par là, puis ajoute ce que la demande a de particulier : nouvelle famille, thème tiré d'une image, biome sur mesure.
+
+```bash
+python -m buildkit familles                                        # 48 familles, thèmes, styles, biomes, reliefs
+python -m buildkit asset corail_main 60 --theme crepuscule --nombre 3
+python -m buildkit pack arbres ruines_et_portails
+python -m buildkit prefab hautes_terres --batis 1                  # six tuiles de 80 × 80
+python -m buildkit carte jungle_abyssale 240 240 --graine 5
+```
+
+Ces assets servent aussi à peupler un bâtiment ou un mégabuild : arbres, statues, ruines, fontaines.
 
 ## Travailler
 
@@ -95,6 +117,8 @@ Le rendu utilise les vrais modèles et textures du jeu, téléchargés au premie
 - Tout dans la même valeur de gris : la forme disparaît.
 - Torches partout au lieu d'un éclairage intégré.
 - Minerais ou couleurs vives utilisés comme matière.
+- Livrer un pack ou un biome sorti tel quel du générateur quand la personne a montré des images : compare, puis ajuste thème, familles et densités.
+- Un seul étage de végétation, ou des plantes toutes de la même taille.
 - S'arrêter au premier rendu correct : « correct » est le niveau débutant.
 
 ## Livrer

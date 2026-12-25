@@ -285,3 +285,16 @@ def test_muret_contre_un_angle_et_sous_des_feuilles():
     assert "shape=inner_left" in b.lire(1, 0, 1)
     assert "west=low" in b.lire(2, 0, 1)
     assert "north=tall" in b.lire(4, 0, 4) and "south=low" in b.lire(4, 0, 3)
+
+
+def test_finition_durable():
+    """Ce qui change tout seul en jeu est figé : cuivre ciré, nylium et herbe à l'abri remplacés."""
+    b = Build("x", (0, 5), (0, 2), (0, 0))
+    for x, e in enumerate(("cut_copper", "weathered_cut_copper_stairs[facing=east]", "oxidized_copper", "warped_nylium", "grass_block", "grass_block")):
+        b.poser(x, 0, 0, e)
+    b.poser(3, 1, 0, "stone")
+    b.poser(4, 1, 0, "stone_slab[type=bottom]")
+    b.poser(5, 1, 0, "stone_slab[type=top]")
+    finir(b, miettes=0)
+    assert [b.nom_en(x, 0, 0) for x in range(6)] == ["waxed_cut_copper", "waxed_weathered_cut_copper_stairs", "oxidized_copper", "warped_wart_block", "dirt", "grass_block"]
+    assert "facing=east" in b.lire(1, 0, 0)

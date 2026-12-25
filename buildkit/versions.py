@@ -48,9 +48,12 @@ SECOURS = [(r"candle_cake$", "cake"), (r"_candle$", "torch"), (r"_hanging_sign$"
            (r"_roots$|_fungus$|_fan$|_coral$|_sapling$|_propagule$|dripleaf|_vines|^(nether_sprouts|sea_pickle|spore_blossom|pale_hanging_moss|leaf_litter|cactus_flower|pitcher_plant"
             r"|pitcher_crop|torchflower_crop|resin_clump|sculk_vein|frogspawn|seagrass|tall_seagrass|kelp|kelp_plant|glow_lichen|bamboo|scaffolding|cave_air)$", "air")]
 
+# 1.12.2 : la couleur des bannières et des lits est rangée à côté du bloc
+TEINTURES = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+
 FORMES = ("stairs", "slab", "wall", "fence_gate", "fence", "trapdoor", "door", "button", "pressure_plate", "leaves", "log", "wood",
           "carpet", "stained_glass_pane", "glass_pane", "stained_glass", "glass", "sapling", "torch", "hanging_sign", "wall_sign", "sign", "bed",
-          "banner", "candle", "ore", "bars", "chain", "lantern", "shelf", "planks", "concrete_powder", "chest", "golem_statue",
+          "wall_banner", "banner", "candle", "ore", "bars", "chain", "lantern", "shelf", "planks", "concrete_powder", "chest", "golem_statue",
           "lightning_rod", "skull", "head", "coral", "coral_fan", "bulb", "grate")
 _NON_MATIERE = re.compile(
     r"command|spawner|structure|jigsaw|barrier|light$|portal|piston|shulker|infested|_ore|sponge|tnt|redstone|observer|dispenser|dropper"

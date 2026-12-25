@@ -168,6 +168,18 @@ def test_anciennes_versions():
     assert any(z == "air" for _, z in vol.remplaces), "les pousses du nylium ont disparu"
 
 
+def test_banniere_et_lit_en_1_12():
+    """La couleur est rangée à côté du bloc, l'orientation dans sa donnée."""
+    from buildkit.export import preparer
+    b = Build("x", (0, 4), (0, 2), (0, 2))
+    b.boite((0, 0, 0), (4, 2, 0), "stone")
+    b.poser(1, 1, 1, "red_wall_banner[facing=south]")
+    b.poser(3, 1, 1, "blue_wall_banner[facing=south]")
+    vol = preparer(b, "1.12.2")
+    assert vol.v.id_numerique(vol.etats[vol.a[1, 1, 1]]) == (177, 3)
+    assert [vol.be[x, 1, 1]["Base"] for x in (1, 3)] == [1, 4] and not vol.remplaces
+
+
 def test_packs(tmp_path):
     assert {l[0] for p in PACKS.values() for l in p} == set(FAMILLES)
     for n in PACKS:

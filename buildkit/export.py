@@ -5,7 +5,7 @@ import numpy as np
 
 from . import nbt
 from .build import FACES
-from .versions import ecrire_etat, forme, lire_etat, version
+from .versions import TEINTURES, ecrire_etat, forme, lire_etat, version
 
 I = nbt.Int
 
@@ -48,21 +48,28 @@ def preparer(b, version_mc=None):
     v = version(version_mc) if version_mc else b.v
     lo, hi = b.limites()
     a = b.a[tuple(slice(l, h + 1) for l, h in zip(lo, hi))]
-    etats, remp = [], {}
+    etats, remp, teints = [], {}, {}
     n = np.bincount(a.ravel(), minlength=len(b.etats))
     for e, c in zip(b.etats, n):
         if not c:
             etats.append("air")
             continue
         t, change = v.convertir(e)
+        n0, f0 = lire_etat(e)[0], forme(lire_etat(e)[0])
+        if not v.aplatie and f0 in ("banner", "wall_banner", "bed") and (c0 := n0.removesuffix("_" + f0)) in TEINTURES:
+            k = TEINTURES.index(c0)
+            teints[len(etats)] = {"id": "minecraft:bed", "color": I(k)} if f0 == "bed" else {"id": "minecraft:banner", "Base": I(15 - k)}
+            change = False
         if change:
-            cle = (lire_etat(e)[0], lire_etat(t)[0])
+            cle = (n0, lire_etat(t)[0])
             if cle[0] != cle[1]:
                 remp[cle] = remp.get(cle, 0) + int(c)
         etats.append(t)
     be = {tuple(int(q) for q in np.array(p) - b.o - lo): d for p, d in b.entites_bloc.items() if b.lire(*p) != "air"}
+    for i, d in teints.items():
+        be.update({tuple(map(int, q)): d for q in np.argwhere(a == i)})
     vol = Volume(a.astype(np.int32), etats, lo + b.o, v, be, remp, b.mods)
-    if remp:
+    if remp or not v.aplatie:
         _purger(vol, Volume(a, b.etats, lo + b.o, v))
     if v.aplatie and v.cle < (1, 16):                   # avant la 1.16, un muret garde son poteau dès qu'un bloc est posé dessus
         bas = [i for i, e in enumerate(etats) if forme(lire_etat(e)[0]) == "wall" and lire_etat(e)[1].get("up") == "false"]
@@ -96,15 +103,20 @@ def preparer(b, version_mc=None):
 def _purger(vol, origine, tours=4):
     """Un sol remplacé (mousse en laine, nylium en prismarine) ne tient plus ses plantes : on les retire, comme le ferait le jeu."""
     from .controle import sans_support
+    from .finition import est_plein
     noms = np.array([lire_etat(e)[0] for e in vol.etats])
     vol.a[(noms == "air")[vol.a]] = 0
     deja = np.zeros(vol.a.shape, bool)                      # ce qui ne tenait déjà pas reste, pour que le contrôle le signale
     for _, m in sans_support(origine):
         deja |= m
+    liane, coiffe = noms == "vine", np.ones(len(noms), bool)
+    if not vol.v.aplatie:                                   # en 1.12.2, une liane tombe si le bloc du dessus n'est ni plein, ni de l'air, ni une liane
+        coiffe = np.array([n in ("air", "vine") or est_plein(n) or (forme(n) in ("slab", "stairs") and "top" in (p.get("type"), p.get("half"))) for n, p in map(lire_etat, vol.etats)])
     for _ in range(tours):
         perdus = np.zeros(vol.a.shape, bool)
         for _, m in sans_support(vol):
             perdus |= m & ~deja
+        perdus[:, :-1] |= liane[vol.a[:, :-1]] & ~coiffe[vol.a[:, 1:]]
         if not perdus.any():
             return
         for i, c in enumerate(np.bincount(vol.a[perdus])):

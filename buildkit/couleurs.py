@@ -102,6 +102,10 @@ def table():
 
 def couleur(nom):
     """[dessus, côté, dessous, part opaque] ; magenta si le bloc est inconnu (bloc de mod sans couleur déclarée)."""
+    if nom.endswith(("_banner", "_bed")):                    # le modèle ne connaît que le bois du montant : la toile a la couleur de la laine
+        nom = nom.removesuffix("_bed").removesuffix("_banner").removesuffix("_wall") + "_wool"
+    elif nom.startswith(("skeleton_", "wither_skeleton_")):
+        return [[196, 196, 184] if nom[0] == "s" else [46, 46, 46]] * 3 + [1.0]
     return table().get(nom) or [[200, 60, 200]] * 3 + [1.0]
 
 

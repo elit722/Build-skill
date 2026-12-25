@@ -9,7 +9,7 @@ from .versions import ecrire_etat, forme, lire_etat
 
 LIAISON = {"fence", "wall", "glass_pane", "stained_glass_pane", "bars"}
 _SANS_FACE = ("leaves", "slab", "stairs", "wall", "fence", "fence_gate", "trapdoor", "door", "button", "pressure_plate", "carpet", "glass_pane",
-              "stained_glass_pane", "sapling", "torch", "hanging_sign", "wall_sign", "sign", "bed", "banner", "candle", "bars", "chain", "lantern", "chest",
+              "stained_glass_pane", "sapling", "torch", "hanging_sign", "wall_sign", "sign", "bed", "wall_banner", "banner", "candle", "bars", "chain", "lantern", "chest",
               "lightning_rod", "skull", "head", "coral", "coral_fan", "golem_statue", "shelf")
 _FIN = ("ladder", "vine", "rail", "flower", "grass", "fern", "bush", "water", "lava", "snow", "carpet", "rod", "bell", "campfire", "pot", "potted",
         "cake", "cactus", "bamboo", "scaffolding", "dripstone", "cluster", "bud", "petals", "litter", "roots", "sprouts", "lichen", "cobweb",
@@ -17,7 +17,7 @@ _FIN = ("ladder", "vine", "rail", "flower", "grass", "fern", "bush", "water", "l
         "kelp", "seagrass", "pickle", "egg", "wire", "lever", "tripwire", "repeater", "comparator", "hopper", "anvil", "brewing", "cauldron",
         "grindstone", "lectern", "stonecutter", "enchanting", "mushroom", "fungus", "light", "structure_void", "barrier", "air", "crystal",
         "air", "conduit", "dirt_path", "farmland", "vines", "vines_plant", "heavy_core", "spawner", "portal", "fire", "wart", "wheat", "carrots",
-        "potatoes", "beetroots", "stem", "cocoa", "torchflower", "pitcher", "dragon_egg", "eyeblossom")
+        "potatoes", "beetroots", "stem", "cocoa", "torchflower", "pitcher", "dragon_egg", "eyeblossom", "chorus")
 
 # cubes complets dont le nom contient un mot de _FIN
 _PLEINS = {"crimson_stem", "warped_stem", "stripped_crimson_stem", "stripped_warped_stem", "nether_wart_block", "warped_wart_block", "dripstone_block",
@@ -116,7 +116,7 @@ def raccorder(b):
             elif n == s == "tall" or e == w == "tall":
                 up = False
             else:
-                up = plein_d or fd in ("fence", "torch", "hanging_sign", "sign", "banner", "pressure_plate", "lantern", "chain", "skull", "head")
+                up = plein_d or fd in ("fence", "torch", "wall_sign", "sign", "wall_banner", "banner", "pressure_plate", "lantern", "chain", "skull", "head")
             p["up"] = "true" if up else "false"
         else:
             p.update({f: "true" if v else "false" for f, v in bras.items()})
@@ -239,14 +239,29 @@ def purger(b, tours=6):
 
 def sol_couvert(b):
     """L'herbe sous un bloc opaque devient de la terre, comme en jeu."""
-    noms, _ = _lire_tout(b)
-    plein = np.array([est_plein(n) for n in noms])
-    herbe = np.isin(noms, ["grass_block", "podzol", "mycelium", "dirt_path"])
-    m = herbe[b.a]
-    m[:, :-1] &= plein[b.a[:, 1:]]
-    m[:, -1] = False
+    noms, props = _lire_tout(b)
+    ferme = np.array([est_plein(n) or forme(n) == "slab" and p.get("type") != "top" or forme(n) == "stairs" and p.get("half") == "bottom" for n, p in zip(noms, props)])
+    dessous = np.zeros(b.a.shape, bool)
+    dessous[:, :-1] = ferme[b.a[:, 1:]]
+    neuf = {"warped_nylium": "warped_wart_block", "crimson_nylium": "nether_wart_block", **dict.fromkeys(("grass_block", "podzol", "mycelium", "dirt_path"), "dirt")}
+    t = np.arange(len(noms))
+    for i, n in enumerate(noms):
+        if n in neuf:
+            t[i] = b.id(neuf[n])
+    m = dessous & (t != np.arange(len(t)))[b.a]
     if m.any():
-        b.a[m] = b.id("dirt")
+        b.a[m] = t[b.a[m]]
+
+
+def cirer(b):
+    """Le cuivre verdit avec le temps : on pose sa version cirée, d'aspect identique."""
+    t = np.arange(len(b.etats))
+    for i, e in enumerate(list(b.etats)):
+        n, p = lire_etat(e)
+        if "copper" in n and not n.startswith(("waxed_", "oxidized_")) and f"waxed_{n}" in b.v.blocs:
+            t[i] = b.id(ecrire_etat(f"waxed_{n}", p))
+    if (t != np.arange(len(t))).any():
+        b.a = t.astype(b.a.dtype)[b.a]
 
 
 def finir(b, miettes=12):
@@ -254,5 +269,6 @@ def finir(b, miettes=12):
     if miettes:
         nettoyer(b, miettes)
     sol_couvert(b)
+    cirer(b)
     raccorder(b)
     return b

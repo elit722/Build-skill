@@ -73,6 +73,19 @@ def boites(etat):
         return [(0, 0, 0, 1, int(p.get("layers", 1)) / 8, 1)]
     if nom == "ladder" or f == "wall_sign":
         return [_plaque({"north": "south", "south": "north", "west": "east", "east": "west"}[p.get("facing", "north")], 2 * P)]
+    if f in ("wall_banner", "banner", "sign", "hanging_sign"):
+        if f == "wall_banner":
+            x0, _, z0, x1, _, z1 = _plaque({"north": "south", "south": "north", "west": "east", "east": "west"}[p["facing"]], 2 * P)
+            return [(max(x0, P), 0, max(z0, P), min(x1, 15 * P), 15 * P, min(z1, 15 * P))] if x1 - x0 > .5 else [(x0, 0, P, x1, 15 * P, 15 * P)]
+        large = p.get("facing", "north") in ("north", "south") if "facing" in p else int(p.get("rotation", 0)) % 8 in (0, 1, 7)
+
+        def pan(u0, y0, u1, y1):                                   # panneau vu de face, large selon x ou selon z
+            return (u0, y0, 7 * P, u1, y1, 9 * P) if large else (7 * P, y0, u0, 9 * P, y1, u1)
+        if f == "hanging_sign":
+            return [pan(P, 0, 15 * P, 10 * P), pan(2 * P, 10 * P, 4 * P, 1), pan(12 * P, 10 * P, 14 * P, 1)]
+        return [pan(P, 3 * P, 15 * P, 1), pan(7 * P, 0, 9 * P, 3 * P)] if f == "banner" else [pan(0, 9 * P, 1, 1), pan(7 * P, 0, 9 * P, 9 * P)]
+    if nom == "decorated_pot":
+        return [(P, 0, P, 15 * P, 1, 15 * P)]
     if nom in ("vine", "glow_lichen"):
         return [_plaque(k, P) for k in _COTE if p.get(k) == "true"] or [(0, 15 * P, 0, 1, 1, 1)]
     if f == "lantern" or nom == "bell":

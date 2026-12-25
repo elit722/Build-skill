@@ -120,7 +120,7 @@ def _phase(etat):
         return 4
     if n in ("water", "lava"):
         return 3
-    accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "hanging_sign", "wall_sign", "sign", "sapling", "lantern", "bed", "banner", "candle") \
+    accroche = f in ("torch", "door", "carpet", "button", "pressure_plate", "hanging_sign", "wall_sign", "sign", "sapling", "lantern", "bed", "wall_banner", "banner", "candle") \
         or _PLANTES.match(n) or n in ("ladder", "vine", "snow", "sugar_cane", "glow_lichen") or n.endswith(("rail", "vines", "vines_plant"))
     return (2 if p.get("half") == "upper" or p.get("part") == "head" else 1) if accroche else 0
 
@@ -136,7 +136,9 @@ def commandes(vol, origine):
     if any(e.startswith("#") for e in vol.etats):
         t = _noms_1_12()
         phases_1_12 = {"torch", "wooden_door", "tallgrass", "red_flower", "yellow_flower", "double_plant", "carpet", "ladder", "vine", "snow_layer",
-                       "waterlily", "spruce_door", "birch_door", "jungle_door", "acacia_door", "dark_oak_door", "iron_door", "bed", "sapling"}
+                       "waterlily", "spruce_door", "birch_door", "jungle_door", "acacia_door", "dark_oak_door", "iron_door", "bed", "sapling", "standing_banner", "wall_banner",
+                       "standing_sign", "wall_sign", "redstone_torch", "unlit_redstone_torch", "lever", "stone_button", "wooden_button", "deadbush", "red_mushroom", "brown_mushroom",
+                       "reeds", "rail", "golden_rail", "detector_rail", "activator_rail", "stone_pressure_plate", "wooden_pressure_plate"}
         cle = [("0", "0") if e == "air" else e[1:].split(":") for e in vol.etats]
         noms = [f"minecraft:{t[i]} {d}" for i, d in cle]
         ph = np.array([4 if t[i] == "waterlily" else 3 if t[i] in ("water", "lava") else 2 if t[i].endswith("door") and int(d) & 8 else 1 if t[i] in phases_1_12 else 0 for i, d in cle])
@@ -312,8 +314,8 @@ def lire_monde(dossier, v, lo, hi):
 def _essentiel(e):
     if e.startswith("#"):
         i, d = e[1:].split(":")
-        # 1.12.2 : bits que le jeu recalcule (feuilles : vérification de décomposition ; eau qui se met à jour)
-        return f"#{ {'8': '9', '10': '11'}.get(i, i)}:{int(d) & 7 if i in ('18', '161') else 0 if i in ('8', '9', '10', '11') else d}"
+        # 1.12.2 : bits que le jeu recalcule (feuilles : vérification de décomposition ; eau qui se met à jour ; pot de fleurs, rangé à côté du bloc)
+        return f"#{ {'8': '9', '10': '11'}.get(i, i)}:{int(d) & 7 if i in ('18', '161') else 0 if i in ('8', '9', '10', '11', '140') else d}"
     n, p = lire_etat(e)
     return ecrire_etat(n, {k: v for k, v in p.items() if k not in IGNOREES})
 
@@ -350,6 +352,7 @@ def essayer(fichier, nom=None, dossier="essai-serveur", cache="serveurs", second
         r.dire("ALERTE", f"{v.nom} : seul le centre (320 × 320) est essayé, les blocs lointains n'étant pas chargés")
         cx, cz = max(0, (X - 320) // 2), max(0, (Z - 320) // 2)
         vol.a, creux = (t[cx:cx + 320, :, cz:cz + 320] for t in (vol.a, creux))
+        vol.o = vol.o + (cx, 0, cz)
         X, Y, Z = vol.taille
         o = np.array([-(X // 2), sol, -(Z // 2)])
     herbe = "minecraft:grass_block" if v.aplatie else "minecraft:grass 0"

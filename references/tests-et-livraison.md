@@ -33,6 +33,21 @@ On corrige le build, on ne retire pas un contrôle pour obtenir un résultat ver
 
 Limites : rien n'est essayé avec un mod installé, ni avec WorldEdit lui-même. Au-delà de la hauteur du monde ou de 320 blocs de côté en 1.12.2, seule une partie est posée, et le rapport le dit.
 
+### Assets, tuiles et cartes
+
+Les commandes `asset`, `pack`, `prefab` et `carte` contrôlent et relisent leurs fichiers, mais ne passent pas en jeu. Pour les essayer, ajoute un script court dans `builds/` :
+
+```python
+from buildkit.assets import asset, presentoir
+
+EXPORT = dict(versions=["1.21"], formats=("schem",), mur_max=99, flottant=True)
+
+def construire():
+    return presentoir([asset(f, h, "crepuscule", g) for f, h, g in (("corail_main", 60, 1), ("portail", 36, 4), ("banian", 50, 2))], "essai_assets")
+```
+
+`echantillon(categories, nom)` (`buildkit.packs`) y met un exemplaire de chaque famille d'une catégorie. Pour un biome, renvoie `prefab(...)`, `mosaique(...)` ou `carte(...)` avec `socle="fond"` dans `EXPORT`. Un échantillon essayé ne prouve rien pour les autres fichiers du pack : dis ce qui est passé en jeu et ce qui ne l'est pas.
+
 ## 3. Livrer
 
 Fichiers : le schematic de chaque version demandée, la planche de rendus, un ou deux gros plans, et le dossier `mod/` pour une structure.
@@ -40,6 +55,8 @@ Fichiers : le schematic de chaque version demandée, la planche de rendus, un ou
 Mode d'emploi à donner, adapté au cas :
 
 - **WorldEdit** : copier dans `plugins/WorldEdit/schematics/` (Bukkit, Paper) ou `config/worldedit/schematics/` (Fabric, Forge), puis `//schem load <nom>` et `//paste -a`. L'option `-a` laisse le terrain en place ; sans elle, l'air du build creuse autour.
+- **Terrain fourni par le build** (tuile, carte, mégabuild) : `//paste` **sans** `-a`, sinon les creux restent pleins. Se placer à la hauteur prévue pour la surface. Au-delà d'un million de blocs, conseiller FastAsyncWorldEdit et une sauvegarde du monde avant de coller.
+- **Pack d'assets** : un fichier par asset, rangé par catégorie, avec `liste.csv` et l'image du catalogue. Conseiller de coller d'abord le catalogue dans un monde plat pour choisir.
 - **Build avec sous-sol** : `-a` laisserait la cave pleine de terre. Livre plutôt `<nom>_enterre.schem` (option `enterre` de `EXPORT`), à coller avec `//paste -m !structure_void` : l'intérieur est creusé, le terrain autour reste.
 - **Litematica** : copier le `.litematic` dans `schematics/`.
 - **Point de collage** : la position du joueur devient le point (0, 0, 0) du build. Dis où il se trouve et combien de blocs descendent sous le sol.
