@@ -105,7 +105,8 @@ def main():
     a = p.parse_args()
     s, r = serveur_fabric(a.version, "essai-fabric"), Rapport()
     vols, place = [lire(f) for f in a.fichiers], s.v.cle >= (1, 21)
-    sites = [bool((v.a[:, 0] != 0).mean() > .98) for v in vols]
+    # un catalogue se colle aussi avec -a : son air ferait travailler WorldEdit dix fois plus
+    sites = [bool((v.a[:, 0] != 0).mean() > .98) and "catalogue" not in str(f) for v, f in zip(vols, a.fichiers)]
     tournes = [i for i, v in enumerate(vols) if place and sites[i] and v.taille[0] == v.taille[2]]
     plans = s.d / "config/worldedit/schematics"
     plans.mkdir(parents=True)
@@ -139,6 +140,7 @@ def main():
             ordre(f"schem load essai{i}", "Paste it with")
             for _ in range(1 if place else 2):                          # WorldEdit 7.2 pose parfois une plante avant son support : le second collage la remet
                 ordre("//paste" + (" -o" if not place else "") + ("" if sites[i] else " -a"), "has been pasted", 90 + vols[i].a.size // 50000)
+                s.jalon()                                               # après un gros collage, le serveur rattrape son retard : lumière, sauvegarde
             if i in tournes:
                 ordre("//rotate 90", "rotated")
                 ordre(f"//pos1 {i * ECART},{HAUT},{ECART}", "position set to")

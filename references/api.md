@@ -58,6 +58,8 @@ Pour un escalier, `facing` est la direction vers laquelle on **monte**.
 
 Un bloc demandé hors des bornes est compté et devient une erreur au contrôle : agrandis les bornes.
 
+Une lanterne, une torche ou une bougie veut une face pleine **en son centre**. Une lanterne pend sous un bloc, une dalle basse, un escalier à l'endroit, une barrière, un muret ou un maillon vertical ; jamais sous un escalier renversé, une dalle haute, des feuilles ou une chaîne couchée. Le contrôle le signale, et `purger(b)` retire ce qui tomberait.
+
 ## Formes (SDF)
 
 `sphere(c, r)` · `ellipsoide(c, (rx, ry, rz))` · `boite(a, b, arrondi=0)` · `capsule(a, b, ra, rb)` · `tube(points, rayons, k=0)` · `cylindre(c, r, h, r2=None)` · `revolution(c, [(hauteur, rayon), ...])` · `tore(c, R, r, axe)` · `voile(courbe_a, courbe_b, epaisseur, ventre=0)` (aile, voile, feuille) · `courbe(points, n)` (points d'une courbe lisse)
