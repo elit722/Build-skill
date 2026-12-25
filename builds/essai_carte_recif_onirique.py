@@ -5,4 +5,4 @@ EXPORT = dict(versions=["1.21"], formats=("schem",), mur_max=999, flottant=True,
 
 
 def construire():
-    return carte("recif_onirique", 240, 240, 5)
+    return carte("recif_onirique", 240, 240, 2)
