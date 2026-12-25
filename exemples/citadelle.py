@@ -12,7 +12,7 @@ from buildkit.gothique import (FAITE, LUEUR, PIERRE, TAILLE, TOIT, banniere, col
                                toiture, tour_carree, travee)
 from buildkit.patine import lierre
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=90, socle="fond", enterre=False, mur_max=30, coupe="z",
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=90, socle="fond", enterre=False, mur_max=40, coupe="z",
               plans=dict(ensemble=dict(azimut=-42, elevation=20), porte=dict(azimut=-100, elevation=16, zoom=2.2, cible=(-120, -20, 0)), parvis=dict(oeil=(-122, -3.4, -20), cible=(-60, 34, 2), ouverture=75),
                          place=dict(oeil=(-5, -21.4, 80), cible=(-22, -19, 56), ouverture=75), chevet=dict(azimut=62, elevation=24, zoom=2.2, cible=(40, 30, 0)), nef=dict(oeil=(-52, 12.6, 0), cible=(40, 16, 0), ouverture=75)))
 XS, YS, ZS = (-168, 112), (-58, 176), (-92, 104)

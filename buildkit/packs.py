@@ -10,7 +10,7 @@ from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 from pathlib import Path
 
-from .assets import FAMILLES, asset, presentoir
+from .assets import FAMILLES, asset, choisir, presentoir
 
 PACKS = {
     "arbres": [
@@ -49,7 +49,7 @@ PACKS = {
 def recette(nom, nombre=3):
     """Développe une catégorie : [(famille, hauteur, thème, graine, options, nom de fichier)], `nombre` tailles par famille et par thème."""
     r, vus = [], {}
-    for f, (h0, h1), themes, *o in PACKS[nom] if isinstance(nom, str) else nom:
+    for f, (h0, h1), themes, *o in choisir(PACKS, nom, "Catégorie") if isinstance(nom, str) else nom:
         for t in themes:
             for i in range(nombre):
                 k = vus[f, t] = vus.get((f, t), 0) + 1
@@ -58,17 +58,18 @@ def recette(nom, nombre=3):
 
 
 def _un(a):
+    from .controle import controler_build, controler_fichiers
     from .export import exporter
     (f, h, t, g, o, nom), dossier, versions, formats = a
     b = asset(f, h, t, g, **o)
-    b.nom = nom
+    b.nom, b.erreurs = nom, []
     if dossier:
-        exporter(b, dossier, versions, formats)
+        b.erreurs = controler_fichiers(exporter(b, dossier, versions, formats), controler_build(b, flottant=True, mur_max=99)).erreurs
     return b
 
 
 def fabriquer(recettes, dossier=None, versions=("1.21",), formats=("schem",), coeurs=None):
-    """Fabrique et écrit les assets de recette(), un processus par cœur. Renvoie les builds dans l'ordre."""
+    """Fabrique, écrit et contrôle les assets de recette(), un processus par cœur. Renvoie les builds dans l'ordre ; b.erreurs : ce que le contrôle a trouvé."""
     t = [(r, dossier, versions, formats) for r in recettes]
     principal = getattr(sys.modules["__main__"], "__file__", None)
     if len(t) > 2 and coeurs != 1 and (principal is None or Path(principal).exists()):         # un script lu sur l'entrée standard ne se relance pas
@@ -91,15 +92,15 @@ def pack(nom, dossier, nombre=3, versions=("1.21",), formats=("schem",), catalog
     if cat:
         exporter(cat, d, versions, ("schem",))
     d.mkdir(parents=True, exist_ok=True)
-    lignes = ["fichier,famille,theme,largeur,hauteur,profondeur,racines_sous_le_sol,blocs"]
-    lignes += [f"{a.nom},{f},{t},{a.dim[0]},{a.dim[1] + int(a.o[1])},{a.dim[2]},{-int(a.o[1])},{int((a.a != 0).sum())}" for a, (f, _, t, *_) in zip(assets, r)]
+    lignes = ["fichier,famille,theme,largeur,hauteur,profondeur,racines_sous_le_sol,blocs,controle"]
+    lignes += [f"{a.nom},{f},{t},{a.dim[0]},{a.dim[1] + int(a.o[1])},{a.dim[2]},{-int(a.o[1])},{int((a.a != 0).sum())},{'ok' if not a.erreurs else len(a.erreurs)}" for a, (f, _, t, *_) in zip(assets, r)]
     (d / "liste.csv").write_text("\n".join(lignes) + "\n", encoding="utf-8")
     return assets, cat
 
 
 def echantillon(categories, nom, colonnes=None):
     """Un asset par ligne de recette, thèmes à tour de rôle, sur un seul présentoir : ce que les essais en jeu posent."""
-    r = [(f, (2 * h0 + h1) // 3, t[i % len(t)], 3 + i, o[0] if o else {}, f) for i, (f, (h0, h1), t, *o) in enumerate(l for c in categories for l in PACKS[c])]
+    r = [(f, (2 * h0 + h1) // 3, t[i % len(t)], 3 + i, o[0] if o else {}, f) for i, (f, (h0, h1), t, *o) in enumerate(l for c in categories for l in choisir(PACKS, c, "Catégorie"))]
     return presentoir(fabriquer(r), nom, colonnes=colonnes)
 
 

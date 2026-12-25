@@ -43,9 +43,11 @@ def fabriquer(script, sortie, versions=None, rendu=True, formats=None, taille=(1
 
 
 def generer(a):
-    """Commandes familles, asset, pack, prefab, carte."""
+    """Commandes familles, asset, pack, prefab, carte. Chaque fichier est contrôlé et relu ; renvoie 1 à la moindre erreur."""
     from .assets import familles, presentoir
     from .biome import BIOMES, RELIEFS, carte, prefab
+    from .controle import controler_build, controler_fichiers
+    from .export import exporter
     from .packs import PACKS, fabriquer as assets, pack
     if a.cmd == "familles":
         from .assets import THEMES
@@ -57,13 +59,22 @@ def generer(a):
                 print(f"  {f:20} {h0:3}-{h1:<3} {d[f]}")
         print("\nthèmes  ", *(t for t in THEMES if t not in STYLES), "\nstyles  ", *STYLES, "\nbiomes  ", *BIOMES, "\nreliefs ", *RELIEFS)
         return 0
-    d, vs, fs = Path(a.sortie), a.versions.split(","), a.formats.split(",")
+    d, vs, fs, erreurs = Path(a.sortie), a.versions.split(","), a.formats.split(","), []
 
     def image(b, nom, **k):
         if not a.sans_rendu:
             from .rendu import Scene
             d.mkdir(parents=True, exist_ok=True)
             Scene(b, **k.pop("scene", {})).vue(taille=(1600, 1000), **k).save(d / f"{nom}.jpg", quality=88)
+
+    def noter(b):
+        erreurs.extend(f"{b.nom} : {e}" for e in b.erreurs)
+
+    def terrain(b, **k):
+        b.erreurs = controler_fichiers(exporter(b, d, vs, fs), controler_build(b, flottant=True, mur_max=999)).erreurs
+        noter(b)
+        image(b, b.nom, scene=dict(socle="fond"), azimut=30, ambiance=BIOMES[a.biome].ambiance.get("ambiance", "jour"), **k)
+        print(f"{b.nom} : {' x '.join(map(str, b.dim))}, {int((b.a != 0).sum())} blocs", flush=True)
     if a.cmd == "asset":
         def valeur(v):
             try:
@@ -74,27 +85,25 @@ def generer(a):
         r = [(a.famille, a.hauteur, t, a.graine + i, o, f"{a.famille}_{t}_{a.graine + i:02d}") for t in a.theme.split(",") for i in range(a.nombre)]
         l = assets(r, d, vs, fs)
         image(l[0] if len(l) == 1 else presentoir(l), a.famille, azimut=20, elevation=14 if len(l) == 1 else 24)
-        print(*(f"{b.nom} {b.dim[0]} x {b.dim[1]} x {b.dim[2]}, {int((b.a != 0).sum())} blocs" for b in l), sep="\n")
+        for b in l:
+            noter(b)
+            print(f"{b.nom} : {' x '.join(map(str, b.dim))}, {int((b.a != 0).sum())} blocs")
     elif a.cmd == "pack":
         for n in a.nom or PACKS:
             l, cat = pack(n, d, a.nombre, vs, fs)
             image(cat, f"{n}/{n}_catalogue", azimut=0, elevation=38)
-            print(n, len(l), "assets", flush=True)
+            for b in l:
+                noter(b)
+            print(f"{n} : {len(l)} assets", flush=True)
     elif a.cmd == "prefab":
-        from .export import exporter
         for i, n in enumerate(a.relief or RELIEFS):
             b = prefab(a.biome, n, a.taille, a.graine + i, batis=a.batis)
             b.nom = f"{a.biome}_{n}" + ("_lieu" if a.batis else "")
-            exporter(b, d, vs, fs)
-            image(b, b.nom, scene=dict(socle="fond"), azimut=30, elevation=30, ambiance=BIOMES[a.biome].ambiance.get("ambiance", "jour"))
-            print(b.nom, *b.dim, flush=True)
+            terrain(b, elevation=30)
     else:
-        from .export import exporter
-        b = carte(a.biome, a.largeur, a.profondeur, a.graine)
-        exporter(b, d, vs, fs)
-        image(b, b.nom, scene=dict(socle="fond"), azimut=30, elevation=36, ambiance=BIOMES[a.biome].ambiance.get("ambiance", "jour"))
-        print(b.nom, *b.dim)
-    return 0
+        terrain(carte(a.biome, a.largeur, a.profondeur, a.graine), elevation=36)
+    print("contrôle :", "aucune erreur, fichiers relus à l'identique" if not erreurs else f"{len(erreurs)} erreur(s)\n  " + "\n  ".join(erreurs))
+    return 1 if erreurs else 0
 
 
 def main():
@@ -155,7 +164,11 @@ def main():
             erreurs += len(fabriquer(s, a.sortie, a.versions and a.versions.split(","), not a.sans_rendu, a.formats and a.formats.split(","))[2].erreurs)
         return 1 if erreurs else 0
     if a.cmd in ("familles", "asset", "pack", "prefab", "carte"):
-        return generer(a)
+        try:
+            return generer(a)
+        except ValueError as e:                 # nom inconnu : le message propose les proches
+            print(e, file=sys.stderr)
+            return 2
     if a.cmd == "essayer":
         from .serveur import essayer
         erreurs = 0

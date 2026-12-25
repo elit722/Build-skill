@@ -314,7 +314,7 @@ def obelisque(b, H, s, rng, g, ruine=0.):
     habiller(b, s, g, .3, .06)
 
 
-@monument(.95, 3, 6)
+@monument(.95, 3, 11)
 def pyramide(b, H, s, rng, g, ruine=.15):
     """Pyramide à degrés : talus et tableaux, quatre escaliers à rampes, temple sommital à crête, jungle qui reprend."""
     c = Chantier(b)
@@ -394,7 +394,7 @@ def pyramide(b, H, s, rng, g, ruine=.15):
             _planter(b, ("buisson", "fougere", "buisson", "palmier")[i % 4], (5, 8, 6, H * .28)[i % 4], s, x, (k + 1) * ht, z, g + i)
 
 
-@monument(.9, 3, 6)
+@monument(1.02, 3, 9)
 def temple_desert(b, H, s, rng, g, ruine=.1):
     """Temple à pylônes : deux môles talutés, bas-reliefs, mâts, porte, cour à colonnes papyriformes, sanctuaire."""
     c = Chantier(b)
@@ -477,7 +477,7 @@ def _papyrus(b, x, y, z, h, q):
     c.poser((c.r <= r) & (c.r > r - 1) & (t > .80) & (t <= 1) & (np.floor(c.a * 8 / TAU) % 2 == 0), ACCENT)
 
 
-@monument(.80, 3, 6)
+@monument(.80, 6, 6)
 def arches(b, H, s, rng, g, ruine=.3):
     """Enfilade de trois arcs brisés à pinacles, cristaux au pied, voie dallée."""
     c = Chantier(b)

@@ -163,7 +163,8 @@ def test_packs(tmp_path):
     a, cat = pack(("essai", [("fougere", (8, 14), ("foret",)), ("cristaux", (12, 12), ("givre",))]), tmp_path, nombre=2)
     assert len(a) == 4 and cat.hors == 0
     assert len(list(tmp_path.rglob("*.schem"))) == 5
-    assert len((tmp_path / "essai" / "liste.csv").read_text().split("\n")) == 6
+    l = (tmp_path / "essai" / "liste.csv").read_text().split("\n")
+    assert len(l) == 6 and all(x.endswith(",ok") for x in l[1:5]), "chaque asset est contrôlé et relu"
 
 
 def test_commandes(tmp_path, monkeypatch, capsys):
@@ -174,6 +175,20 @@ def test_commandes(tmp_path, monkeypatch, capsys):
     assert lance("asset", "colonnade", 14, "--theme", "gres,mousse", "-o", "ruine=.4", "--sortie", tmp_path) == 0
     assert lance("prefab", "hautes_terres", "plaine", "--taille", 48, "--sortie", tmp_path, "--sans-rendu") == 0
     assert {p.name for p in tmp_path.rglob("*.*") if p.is_file()} == {"colonnade_gres_01.schem", "colonnade_mousse_01.schem", "colonnade.jpg", "hautes_terres_plaine.schem"}
+    assert "aucune erreur" in capsys.readouterr().out
+    assert lance("asset", "colonade", 14) == 2 and "Proches : colonnade" in capsys.readouterr().err, "un nom inconnu propose les noms proches"
+    assert lance("prefab", "hautes_terre") == 2 and "hautes_terres" in capsys.readouterr().err
+
+
+def test_forme_coupee_par_le_bord():
+    """Un asset qui touche le bord de son volume y est coupé : le contrôle le signale."""
+    from buildkit.assets import _ENCOMBREMENT
+    garde = _ENCOMBREMENT["rochers"]
+    try:
+        _ENCOMBREMENT["rochers"] = (.2, *garde[1:2], 0, *garde[3:])
+        assert controler_build(asset("rochers", 14), mur_max=99).erreurs
+    finally:
+        _ENCOMBREMENT["rochers"] = garde
 
 
 def test_kit_gothique():

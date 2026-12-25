@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from scipy import ndimage as nd
 
-from .assets import asset, fils
+from .assets import asset, choisir, fils
 from .bruit import blanc, fbm
 from .build import Build
 
@@ -350,14 +350,14 @@ def _habiller(b, h, pente, B, graine, bib, densite, dedans, lieux=()):
 
 
 def _biome(x):
-    return BIOMES[x] if isinstance(x, str) else x
+    return choisir(BIOMES, x, "Biome") if isinstance(x, str) else x
 
 
 def prefab(biome, relief="colline", taille=96, graine=0, fond=None, ciel=None, densite=1., bib=None, raccord=20, version_mc=None, batis=0):
     """Tuile carrée. relief : nom dans RELIEFS ou fonction (u, v, x, z, graine, amplitude) -> hauteur, u et v allant de -1 à 1.
     batis : nombre de lieux du biome (ruines, statues) à y poser."""
     B, nom = _biome(biome), biome if isinstance(biome, str) else "biome"
-    f = RELIEFS[relief] if isinstance(relief, str) else relief
+    f = choisir(RELIEFS, relief, "Relief") if isinstance(relief, str) else relief
     if relief == "lac" and B.eau is None:
         B = replace(B, eau=-4.)
     demi = (taille - 1) / 2

@@ -6,6 +6,7 @@ Ligne de commande : python -m buildkit asset banian 48 --theme feerie --nombre 3
 
 Une famille est une fonction (b, H, th, rng, g). Un thème donne les gammes de chaque rôle ; il se copie et se modifie librement."""
 import inspect
+from difflib import get_close_matches
 
 import numpy as np
 
@@ -97,11 +98,20 @@ def famille(largeur, bas=5, marge=6, tenue="bloc", haut=1.18):
     return d
 
 
+def choisir(table, nom, quoi):
+    """Valeur d'une table par son nom ; sinon, une erreur qui propose les noms proches."""
+    if nom not in table:
+        proches = get_close_matches(str(nom), list(table), 4, .5)
+        raise ValueError(f"{quoi} : « {nom} » n'existe pas." + (f" Proches : {', '.join(proches)}." if proches else "") + " Liste complète : python -m buildkit familles")
+    return table[nom]
+
+
 def asset(nom, hauteur, th="foret", graine=0, version_mc=None, **options):
     """Construit un asset, le nettoie et le rogne. th : nom de thème ou de style, ou dictionnaire de rôles. options : réglages propres à la famille."""
     from .finition import finir, nettoyer, purger
-    f, (l, bas, marge, tenue, haut) = FAMILLES[nom], _ENCOMBREMENT[nom]
-    th = THEMES[th] if isinstance(th, str) else th
+    f = choisir(FAMILLES, nom, "Famille")
+    l, bas, marge, tenue, haut = _ENCOMBREMENT[nom]
+    th = choisir(THEMES, th, "Thème ou style") if isinstance(th, str) else th
     R = int(hauteur * l + marge)
     b = Build(f"{nom}_{hauteur}", (-R, R), (-bas, int(hauteur * haut) + 8), (-R, R), version_mc, graine=graine)
     f(b, float(hauteur), th, np.random.default_rng((graine * 7919 + hauteur * 31 + sum(map(ord, nom))) & 0xFFFFFFFF), graine, **options)
@@ -114,6 +124,8 @@ def asset(nom, hauteur, th="foret", graine=0, version_mc=None, **options):
         nettoyer(b, 5)
     if tenue != "bloc":
         purger(b)
+    a = b.a != 0
+    b.hors += int(sum(f.sum() for f in (a[0], a[-1], a[:, :, 0], a[:, :, -1], a[:, -1])))       # une forme qui touche le bord y est coupée
     finir(b, miettes=0)
     return rogner(b)
 
@@ -123,7 +135,7 @@ def rogner(b):
     r = b.calque()
     r.etats, r._i, r.o = list(b.etats), dict(b._i), np.array(b.o) + lo
     r.a = b.a[tuple(slice(l, h + 1) for l, h in zip(lo, hi))].copy()
-    r.dim = r.a.shape
+    r.dim, r.hors = r.a.shape, b.hors
     return r
 
 
@@ -283,7 +295,7 @@ def sequoia(b, H, th, rng, g, base=.24, large=.215):
     F.peindre(th["feuille"], lambda c: .34 + .30 * c.ny + .30 * (c.t - .5) + .22 * np.clip(np.hypot(c.x, c.z) / (H * large), 0, 1) + .22 * c.bruit(6, 2), grain=1.1, mode="vide", graine=g, lueurs=[(th["lueur"], .003, None)])
 
 
-@famille(.62, 6)
+@famille(.66, 6, 8)
 def chene_geant(b, H, th, rng, g, niveaux=2, ouverture=.8, aplati=.62, branches=5):
     """Feuillu ancien : tronc épais, charpentières tordues, couronne en masses bien séparées."""
     T, F, r = Toile(b), Toile(b), max(H * .062, 1.5)
@@ -657,33 +669,33 @@ def voile_de_verre(b, H, th, rng, g):
 
 @famille(.5, 5, 8)
 def corail_main(b, H, th, rng, g):
-    """Corail digité géant : socle sombre, doigts qui se divisent et finissent en éclats lumineux."""
-    T, r = Toile(b), H * .058 + .7
-    bras = int(rng.integers(3, 5))
+    """Corail digité géant : socle sombre, bras écartés, mains ouvertes dont les doigts finissent en éclats lumineux."""
+    T, r = Toile(b), H * .046 + .6
+    bras, a0 = int(rng.integers(3, 5)), rng.uniform(0, TAU)
+    T.trait([(0, -4, 0), (0, H * .10, 0), (0, H * .22, 0)], [r * 3.0, r * 2.3, r * 1.1], t=(0, .28), k=r)
     for i in range(bras):
-        a = TAU * i / bras + rng.uniform(-.35, .35)
-        o, d = _dir(a) * H * .06, _dir(a) * H * rng.uniform(.13, .22)
-        h1 = H * rng.uniform(.30, .42)
-        c = T.trait([o - (0, 4, 0), o + d * .4 + (0, h1 * .35, 0), o + d * 1.15 + (0, h1 * .75, 0), o + d * 1.2 + (0, h1, 0)], [r * 1.9, r * 1.4, r * 1.1, r], t=(0, .42), k=r * .7)
-        m = int(rng.integers(2, 5))
-        for j in range(m):
-            a2 = a + TAU * j / m + rng.uniform(-.4, .4)
-            e = _dir(a2) * H * rng.uniform(.07, .15)
-            s = c[-1] - (0, rng.uniform(0, .06) * H, 0)
-            l = H * rng.uniform(.26, .5) * (1. if j else 1.15)
-            l = min(l, H * 1.02 - s[1])
-            c2 = T.trait([s, s + e * .9 + (0, l * .28, 0), s + e * 1.35 + (0, l * .65, 0), s + e * 1.05 + (0, l, 0)], [r * .8, r * .66, r * .55, .75], t=(.42, 1), k=r * .4)
-            for k in range(int(rng.integers(1, 4))):
-                q = c2[int(rng.uniform(.3, .75) * (len(c2) - 1))]
-                f, l2 = _dir(a2 + rng.uniform(-1.9, 1.9)) * H * rng.uniform(.035, .07), l * rng.uniform(.2, .42)
-                T.trait([q, q + f + (0, l2 * .35, 0), q + f * 1.25 + (0, l2, 0)], [r * .5, r * .42, .6], t=(.66, 1), k=r * .25)
-    for i in range(9):                                              # rejets au pied
-        a, q, l = rng.uniform(0, TAU), H * rng.uniform(.14, .34), H * rng.uniform(.10, .30)
-        T.trait([_dir(a) * q - (0, 3, 0), _dir(a) * q * 1.1 + (0, l * .5, 0), _dir(a) * q * 1.25 + (0, l, 0)], [r * .75, r * .55, .6], t=(.05, .55), k=1)
-    T.deformer(1.2, 4, g)
-    T.effilocher(.75, g)
+        a = a0 + TAU * i / bras + rng.uniform(-.25, .25)
+        d, h1 = _dir(a) * H * rng.uniform(.17, .23), H * rng.uniform(.34, .52)
+        c = T.trait([d * .1 + (0, H * .05, 0), d * .55 + (0, h1 * .40, 0), d * .95 + (0, h1 * .72, 0), d + (0, h1, 0)], [r * 1.7, r * 1.3, r * 1.0, r * .9], t=(.05, .45), k=r * .5)
+        m = int(rng.integers(3, 5)) if bras == 3 else 3
+        for j in range(m):                                          # la main : des doigts longs, souples, bien séparés
+            a2 = a + TAU * (j + .5) / m + rng.uniform(-.2, .2)
+            e, lat = _dir(a2) * H * rng.uniform(.085, .115), _dir(a2 + np.pi / 2) * H * rng.uniform(-.04, .04)
+            s = c[-1] - (0, r * .5, 0)
+            l = min(H * rng.uniform(.32, .56), H * 1.02 - s[1])
+            c2 = T.trait([s, s + e * .9 + lat * .4 + (0, l * .14, 0), s + e * 1.15 + lat + (0, l * .42, 0), s + e * .85 - lat * .5 + (0, l * .72, 0), s + e * 1.1 + (0, l, 0)],
+                         [r * .70, r * .56, r * .54, r * .42, .7], t=(.45, 1), k=r * .15)
+            if rng.random() < .45:
+                q = c2[int(rng.uniform(.35, .6) * (len(c2) - 1))]
+                f, l2 = _dir(a2 + rng.uniform(-.9, .9)) * H * rng.uniform(.05, .07), l * rng.uniform(.22, .36)
+                T.trait([q, q + f + (0, l2 * .3, 0), q + f * 1.2 + (0, l2, 0)], [r * .42, r * .36, .6], t=(.7, 1), k=.6)
+    for i in range(12):                                             # rejets au pied
+        a, q, l = rng.uniform(0, TAU), H * rng.uniform(.12, .27), H * rng.uniform(.10, .30)
+        T.trait([_dir(a) * q - (0, 3, 0), _dir(a) * q * 1.1 + (0, l * .5, 0), _dir(a) * q * 1.3 + (0, l, 0)], [r * .85, r * .6, .6], t=(.05, .55), k=1)
+    T.deformer(.8, 4, g)
+    T.effilocher(.5, g)
     T.peindre(th["corail"], lambda c: .04 + 1.3 * c.t + .30 * c.bruit(6, 1) + .14 * c.ny, grain=1.4, graine=g)
-    T.D[T.T + .16 * fbm(*T.xyz(), 5, 2, g + 9) < .60] = 9
+    T.D[T.T + .16 * fbm(*T.xyz(), 5, 2, g + 9) < .66] = 9
     T.peindre(th["pointe"], lambda c: .5 + .9 * (blanc(c.x, c.y, c.z, g + 8) - .5) + .4 * c.bruit(4, 5), grain=.5, graine=g)
 
 

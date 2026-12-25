@@ -19,7 +19,7 @@ TAU = 2 * np.pi
 lieu = partial(famille, tenue="sol")
 
 
-@famille(.66, 1, 6, "libre", 1.02)
+@famille(.74, 1, 9, "libre", 1.02)
 def ile_volante(b, H, s, rng, g, ruine=.4, decor="temple_rond"):
     """Île volante : racines de roche en dents, prairie, bois, ruine, cascade de verre, îlots enchaînés."""
     th, T = THEMES[s["nature"]], Toile(b)
@@ -461,7 +461,7 @@ def _interieur(b, x0, z0, x1, z1, y, rng, g, sorte="salle"):
     b.poser(cx, y, cz + 1, "brown_carpet", si_vide=True)
 
 
-@lieu(.80, 3, 7)
+@lieu(.80, 7, 7)
 def chaumiere(b, H, s, rng, g, ruine=0.):
     """Maison de conte : soubassement de pierre, pans de bois en encorbellement, toits creusés, aile, tourelle, lucarnes, jardinet."""
     k, p = max(4, round(H * .165)), max(6, round(H * .27))
@@ -607,7 +607,7 @@ def chaumiere(b, H, s, rng, g, ruine=0.):
     semer(b, {"short_grass": 4, "fern": 1, "poppy": .4, "oxeye_daisy": .5}, .3, 6, sur=("grass_block",), graine=g)
 
 
-@lieu(.52, 3, 8, haut=1.1)
+@lieu(.52, 7, 8, haut=1.1)
 def moulin(b, H, s, rng, g, ruine=0.):
     """Moulin à vent : tour talutée, galerie sur consoles, corps à pans de bois, calotte, ailes entoilées."""
     c = Chantier(b)
