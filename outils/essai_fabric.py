@@ -65,8 +65,9 @@ def serveur_fabric(mc, dossier):
 
 def comparer(vol, monde, etats, r, titre, ancien=False):
     att_e, vu_e = [_essentiel(e) for e in vol.etats], [_essentiel(e) for e in etats]
-    t = {n: i for i, n in enumerate(dict.fromkeys(["air", *att_e, *vu_e]))}
+    t = {n: i for i, n in enumerate(dict.fromkeys(["air", "structure_void", *att_e, *vu_e]))}
     att, vu, rev = np.array([t[e] for e in att_e])[vol.a], np.array([t[e] for e in vu_e])[monde], list(t)
+    att = np.where((att == 1) & (vu == 0), 0, att)                      # WorldEdit 7.3 ne colle pas les vides de structure
     diff = att != vu
     paires = {}
     for i, j in zip(att[diff], vu[diff]):
