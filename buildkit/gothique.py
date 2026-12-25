@@ -5,7 +5,7 @@ PIERRE et TAILLE (moulures) sont des blocs provisoires : la patine finale les re
 import numpy as np
 
 from .bruit import blanc
-from .build import OPPOSE, Build, tourner
+from .build import DROITE, FACES, OPPOSE, Build, tourner
 from .patine import nuancer
 
 PIERRE, TAILLE, TOIT, FAITE, LUEUR = "stone_bricks", "polished_diorite", "oxidized_cut_copper", "gold_block", "ochre_froglight"
@@ -498,8 +498,17 @@ def peindre(b, bornes, zone=None, graine=0, mousse=.0):
 TUILE = "bricks"
 
 
-def maison(l=9, p=11, etages=2, graine=0):
-    """Maison à pans de bois, pignon sur rue : rez-de-chaussée de pierre, étages en encorbellement, lucarne, cheminée, enseigne."""
+# couverture des maisons : bloc plein, famille de ses escaliers et dalles, gamme de la patine
+COUVERTURES = dict(tuile=("bricks", "brick", ["mangrove_planks", "bricks", "bricks", "granite", "acacia_planks"]),
+                   ardoise=("deepslate_tiles", "deepslate_tile", ["polished_blackstone", "deepslate_tiles", "deepslate_bricks", "polished_deepslate", "tuff_bricks"]),
+                   bardeaux=("spruce_planks", "spruce", ["dark_oak_planks", "dark_oak_planks", "spruce_planks", "mud_bricks"]),
+                   cuivre=("weathered_cut_copper", "weathered_cut_copper", ["dark_prismarine", "warped_planks", "weathered_cut_copper", "exposed_cut_copper"]),
+                   brun=("mud_bricks", "mud_brick", ["spruce_planks", "mud_bricks", "granite", "polished_granite"]))
+
+
+def maison(l=9, p=11, etages=2, graine=0, couverture="tuile"):
+    """Maison à pans de bois, pignon sur rue : rez-de-chaussée de pierre, étages en encorbellement, lucarne, cheminée, enseigne.
+    couverture : clé de COUVERTURES ; une rue où tous les toits sont du même ton fait maquette."""
     rng = np.random.default_rng(graine)
     k = l // 2
     remplissage = ("calcite", "white_terracotta", "yellow_terracotta", "light_gray_terracotta", "mushroom_stem")[int(rng.integers(5))]
@@ -576,4 +585,24 @@ def maison(l=9, p=11, etages=2, graine=0):
     if rng.random() < .5:
         b.poser(-d * 2, 0, 1, "barrel[facing=up]")
         b.poser(-d * 2, 1, 1, "potted_fern")
+    plein, piece, gamme = COUVERTURES[couverture]
+    b.etats = [plein if e == TUILE else e.replace("brick_", piece + "_", 1) if e.startswith("brick_") else e for e in b.etats]
+    b._i = {e: i for i, e in enumerate(b.etats)}
+    nuancer(b, plein, gamme, bruit=.7, grain=.4, graine=graine)
     return b
+
+
+def banniere(b, x, haut, z, face, long=12, drap="red", bord="yellow"):
+    """Longue bannière de laine à queue d'aronde, pendue devant un mur quel que soit son relief ; (x, haut, z) : près du mur, à la hauteur de la hampe."""
+    n, t = FACES[face], FACES[DROITE[face]]
+    mur = lambda u, v: next((w for w in range(9, -10, -1) if b.lire(x + u * t[0] + w * n[0], haut - v, z + u * t[1] + w * n[1]) != "air"), -10)
+    w = max(mur(u, v) for u in range(-3, 4) for v in range(-1, 3)) + 1
+    if w < -8:
+        return
+    pose = lambda u, v, e: b.poser(x + u * t[0] + w * n[0], haut - v, z + u * t[1] + w * n[1], e, si_vide=True)
+    for u in range(-4, 5):
+        pose(u, 0, f"stripped_dark_oak_log[axis={'x' if t[0] else 'z'}]" if abs(u) < 4 else FAITE)
+    for u in range(-3, 4):
+        for v in range(1, long + abs(u) - 2):
+            losange = 2 <= abs(u) + abs(v - 5) <= 2 or u == 0 and v == 5
+            pose(u, v, f"{bord if abs(u) == 3 or losange or v == long + abs(u) - 3 else drap}_wool")

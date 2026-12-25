@@ -53,9 +53,9 @@ def _socle(b, s, H, r, g, h, forme="o8"):
 
 
 @statue(.36, 3, 7)
-def gardien(b, H, s, rng, g, ruine=.08):
+def gardien(b, H, s, rng, g, ruine=.08, socle=True):
     """Colosse en armure appuyé sur son épée : heaume à fente lumineuse, cape plissée, spallières, socle gravé."""
-    y0 = _socle(b, s, H, H * .16 + 1, g, int(H * .11) + 2)
+    y0 = _socle(b, s, H, H * .16 + 1, g, int(H * .11) + 2) if socle else 0
     f = (H * .98 - y0) / 8.4
     P = lambda x, y, z=0.: np.array([x * f, y0 + y * f, z * f])
     A, D, E, S, V, L = (Toile(b) for _ in range(6))                 # armure, drapé, ornements, épée, vides, lueurs

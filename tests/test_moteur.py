@@ -7,7 +7,7 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RACINE)]
-from buildkit import Build, BlocInconnu, VersionInconnue, finir, refleter, sphere, tourner, version  # noqa: E402
+from buildkit import Build, BlocInconnu, VersionInconnue, finir, raccorder, refleter, sphere, tourner, version  # noqa: E402
 from buildkit import nbt  # noqa: E402
 from buildkit.__main__ import charger  # noqa: E402
 from buildkit.controle import GRAVITE, controler_build, controler_fichiers  # noqa: E402
@@ -270,3 +270,18 @@ def test_barriere_et_trappe_ouverte_selon_la_version():
     for v, attendu in (("1.13.2", "south=false"), ("1.16.5", "south=true"), ("1.21", "south=true")):
         vol = preparer(b, v)
         assert attendu in next(e for e in vol.etats if "fence" in e and vol.etats.index(e) in vol.a)
+
+
+def test_muret_contre_un_angle_et_sous_des_feuilles():
+    """Relevé en jeu : un angle rentrant d'escalier a deux côtés pleins, et des feuilles posées sur un muret le font monter."""
+    b = Build("m", (0, 4), (0, 3), (0, 4))
+    b.poser(1, 0, 1, "smooth_quartz_stairs[facing=south]")
+    b.poser(1, 0, 0, "smooth_quartz_stairs[facing=east]")            # derrière lui, tourné vers sa gauche : angle rentrant
+    b.poser(2, 0, 1, "sandstone_wall")
+    b.poser(4, 0, 3, "stone_brick_wall")
+    b.poser(4, 0, 4, "stone_brick_wall")
+    b.poser(4, 1, 4, "spruce_leaves[persistent=true]")
+    raccorder(b)
+    assert "shape=inner_left" in b.lire(1, 0, 1)
+    assert "west=low" in b.lire(2, 0, 1)
+    assert "north=tall" in b.lire(4, 0, 4) and "south=low" in b.lire(4, 0, 3)

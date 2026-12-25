@@ -4,20 +4,24 @@ Montre : un très grand édifice composé de modules répétés (buildkit.gothiq
 import numpy as np
 
 from buildkit import Build, finir
+from buildkit.assets import asset
 from buildkit.biome import Biome, poser_terrain, semer_assets, _semis
 from buildkit.bruit import blanc, fbm
-from buildkit.gothique import (FAITE, LUEUR, PIERRE, TAILLE, TOIT, TUILE, coller_angle, contrefort, enrouler, facade, fleche, maison, ogive, peindre, pinacle, rempart,
+from buildkit.decor import barque, charrette, etal, guirlande, puits, tonneaux
+from buildkit.gothique import (FAITE, LUEUR, PIERRE, TAILLE, TOIT, banniere, coller_angle, contrefort, enrouler, facade, fleche, maison, ogive, peindre, pinacle, rempart,
                                toiture, tour_carree, travee)
-from buildkit.patine import lierre, nuancer
+from buildkit.patine import lierre
 
 EXPORT = dict(versions=["1.21"], formats=("schem",), face=90, socle="fond", enterre=False, mur_max=30, coupe="z",
-              plans=dict(ensemble=dict(azimut=-42, elevation=20, zoom=1.45), parvis=dict(oeil=(-118, 6, 34), cible=(-40, 42, 0), ouverture=62), chevet=dict(azimut=62, elevation=24, zoom=2.2, cible=(40, 30, 0)),
-                         ville=dict(oeil=(-72, -17, 62), cible=(-17, -16, 63), ouverture=70), nef=dict(oeil=(-52, 12, 0), cible=(40, 16, 0), ouverture=75)))
+              plans=dict(ensemble=dict(azimut=-42, elevation=20, zoom=1.28), porte=dict(azimut=-100, elevation=16, zoom=2.2, cible=(-120, -20, 0)), parvis=dict(oeil=(-122, -3.4, -20), cible=(-60, 34, 2), ouverture=75),
+                         place=dict(oeil=(-5, -21.4, 80), cible=(-22, -19, 56), ouverture=75), chevet=dict(azimut=62, elevation=24, zoom=2.2, cible=(40, 30, 0)), nef=dict(oeil=(-52, 12.6, 0), cible=(40, 16, 0), ouverture=75)))
 XS, YS, ZS = (-168, 112), (-58, 176), (-92, 104)
 BAS = -26                                                             # sol de la ville basse
 SITE = Biome(falaise=["stone", "andesite", "tuff", "cobbled_deepslate", "stone", "deepslate", "mossy_cobblestone", "granite"], dessus=["grass_block", "grass_block", "moss_block", "podzol", "coarse_dirt"],
              assets=[("sequoia", (30, 52), "foret", 5, 2.2), ("chene_geant", (22, 32), "automne", 7, 1.8), ("chene_geant", (12, 20), "automne", 22, 2.4), ("sequoia", (14, 28), "foret", 18, 2.8), ("aiguille", (12, 26), "foret", 3, 9.), ("fougere", (5, 8), "foret", 16, 2.)],
-             semis=[("short_grass", .2, None), ("fern", .1, None), ("dead_bush", .01, None)], colonnes=1.2, tache=12)
+             semis=[("short_grass", .2, None), ("fern", .1, None), ("dead_bush", .01, None)], colonnes=1.2, tache=12, eau=-50.)
+# ruines du versant sauvage : famille, hauteur, style, place, rayon, niveau du sol
+LIEUX = (("tour_ruinee", 36, "mousse", (34, -68), 11, -6), ("temple_rond", 24, "mousse", (-68, -66), 14, -14), ("arches", 24, "mousse", (-14, -70), 13, -12))
 
 
 def _s(t):
@@ -28,7 +32,8 @@ def _s(t):
 def relief(X, Z):
     """Vallée, terrasse de la ville au sud et à l'ouest, plateau de la cathédrale, éperon rocheux au nord."""
     n = fbm(X, 0, Z, 40, 4, 3)
-    vallee = -47 + 7 * n
+    lit = _s(1 - (np.abs(X + 153 + 4 * np.sin(Z / 17)) - 4) / 6)         # rivière au pied des remparts
+    vallee = np.maximum(-47 + 7 * n, -48) - 9 * lit
     d_ville = np.maximum(np.maximum(-130 - X, X - 84), np.maximum(Z - 82, -62 - Z))
     d_plat = np.maximum(np.maximum(-95 - X, X - 86), np.maximum(Z - 42, -44 - Z))
     h = np.where(d_ville <= 0, BAS, vallee + (BAS - vallee) * _s(1 - (d_ville + 3 * n) / 16) * (d_ville > 0))
@@ -36,7 +41,12 @@ def relief(X, Z):
     h = h * (1 - roc) + roc * (-30 + 34 * np.clip(fbm(X, 7, Z, 34, 4, 8, crete=True) + .35, 0, 1.2) - 26 * _s((-66 - Z) / 26))
     pente = _s(1 - (d_plat + 2.5 * n) / 15)
     h = np.maximum(h, np.where(d_plat <= 0, -1, np.where((Z < -38) | (X > 84), h + (-1 - h) * pente, h)))
-    return np.where(d_plat <= 0, -1, h)
+    h = np.where(d_plat <= 0, -1, h)
+    for *_, (x, z), r, y in LIEUX:
+        w = _s(1 - (np.hypot(X - x, Z - z) + 3 * n - r) / 9) * (d_plat > 4)
+        h = h * (1 - w) + (y - .01) * w
+    bord = np.minimum(np.minimum(X - XS[0], XS[1] - X), np.minimum(Z - ZS[0], ZS[1] - Z))
+    return np.where(bord < 4, np.maximum(h, SITE.eau + 2), h)            # la rivière ne touche jamais la tranche
 
 
 def cathedrale(b):
@@ -153,8 +163,8 @@ def enceinte(b):
     for z in range(-38, 44, 12):
         if abs(z) > 12:
             b.coller(sout, -96, BAS, z, 1)
-    for x, z in ((-94, 41), (-94, -42), (84, 41), (-42, 44), (22, 44)):
-        tour_ronde(b, x, BAS - 2, z, 6, 32, 20)
+    for x, z, g in ((-94, 41, "cone"), (-94, -42, "cone"), (84, 41, "lanterne"), (-42, 44, "terrasse"), (22, 44, "terrasse")):
+        tour_ronde(b, x, BAS - 2, z, 6, 32, 20, g)
     mur = rempart(12, 30, 5)
     y0 = BAS - 18
     for x in range(-124, 86, 12):
@@ -162,8 +172,9 @@ def enceinte(b):
     for z in range(-46, 84, 12):
         if not -12 < z < 14:
             b.coller(mur, -132, y0, z, 1)
-    for x, z, h in ((-130, 82, 46), (-88, 86, 38), (-44, 86, 44), (2, 86, 38), (46, 86, 42), (86, 82, 46), (-134, 44, 40), (-130, -52, 44)):
-        tour_ronde(b, x, y0 - 4, z, 7, h, 24)
+    for x, z, h, g in ((-130, 82, 46, "lanterne"), (-88, 86, 38, "terrasse"), (-44, 86, 44, "cone"), (2, 86, 38, "terrasse"), (46, 86, 42, "cone"), (86, 82, 46, "lanterne"), (-134, 44, 40, "terrasse"),
+                       (-130, -52, 44, "cone")):
+        tour_ronde(b, x, y0 - 4, z, 7, h, 24, g)
     # châtelet
     for s in (1, -1):
         tour_ronde(b, -134, y0 - 4, 12 * s, 7, 52, 30)
@@ -209,10 +220,32 @@ def enceinte(b):
                 b.poser(x_, -1, z_, "polished_andesite" if x_ % 9 == 0 or z_ % 9 == 0 else ("mossy_stone_bricks" if q < -.32 else "stone_bricks" if q < 0 else "andesite" if q < .3 else "smooth_stone"))
 
 
-def tour_ronde(b, x, y, z, R, H, toit):
+def tour_ronde(b, x, y, z, R, H, toit, genre="cone"):
+    """genre : cone, terrasse (créneaux nus et tourelle de guet) ou lanterne (toit coupé par un étage ouvert)."""
     enrouler(b, rempart(9, H, 4), x, y, z, R, mode="remplacer")
-    g = np.mgrid[-R - 3:R + 4, 0:toit + 1, -R - 3:R + 4]
+    g = np.mgrid[-R - 3:R + 4, 0:toit + 14, -R - 3:R + 4]
     r = np.hypot(g[0], g[2])
+    if genre != "cone":
+        m = (r <= R - 1) & (g[1] == 0)
+        b.cellules(g[0][m] + x, g[1][m] + y + H, g[2][m] + z, "andesite")
+        base, r1, h1, toit = (1, R - 3.4, 11, int(toit * .62)) if genre == "terrasse" else (1, R - 1.2, 13, int(toit * .8))
+        Y, u = y + H + base, np.arctan2(g[2], g[0]) * 8 / (2 * np.pi)
+        fut = (r <= r1) & (r > r1 - 1.6) & (g[1] < h1)
+        jour = np.abs(u - np.round(u)) * 2 * np.pi / 8 * r1 < (.75 if genre == "terrasse" else 1.3)
+        ouvert = jour & (g[1] >= (4 if genre == "terrasse" else 2)) & (g[1] < h1 - 3)
+        for m, bloc in ((fut & ~ouvert, PIERRE), (fut & ouvert & (g[1] == (4 if genre == "terrasse" else 2)), "polished_diorite_slab[type=bottom]"),
+                        ((r <= r1 + 1.1) & (r > r1 - 1) & (g[1] == h1 - 1), TAILLE), ((r <= r1 + 1.1) & (r > r1) & (g[1] == 1), TAILLE), ((r < 1) & (g[1] == 1), LUEUR)):
+            b.cellules(g[0][m] + x, g[1][m] + Y, g[2][m] + z, bloc)
+        q = (r1 + 1.6) * (1 - g[1] / toit) ** 1.12
+        m = (r <= q) & (r > q - 2.2)
+        b.cellules(g[0][m] + x, g[1][m] + Y + h1, g[2][m] + z, TOIT)
+        c = int(toit * .45)
+        m = (g[1] == c) & (r <= (r1 + 1.6) * (1 - c / toit) ** 1.12 + .8)
+        b.cellules(g[0][m] + x, g[1][m] + Y + h1, g[2][m] + z, TAILLE)
+        b.boite((x, Y + h1 + toit - 1, z), (x, Y + h1 + toit + 1, z), TAILLE)
+        b.poser(x, Y + h1 + toit + 2, z, FAITE)
+        b.poser(x, Y + h1 + toit + 3, z, "lightning_rod")
+        return
     q = (R + .6) * (1 - g[1] / toit) ** 1.08
     m = (r <= q) & (r > q - 2.4)
     b.cellules(g[0][m] + x, g[1][m] + y + H + 1, g[2][m] + z, TOIT)
@@ -239,8 +272,9 @@ def tour_ronde(b, x, y, z, R, H, toit):
 
 
 def ville(b):
-    """Deux rangs de maisons le long d'une rue, une place avec sa fontaine, des arbres."""
-    lib = [maison(l, p, e, graine=i) for i, (l, p, e) in enumerate(((9, 11, 2), (7, 11, 2), (9, 11, 1), (11, 11, 2), (7, 11, 3), (9, 11, 3), (11, 11, 1), (9, 11, 2)))]
+    """Deux rangs de maisons aux toits variés, une place de marché autour de sa fontaine, des arbres, des lanternes en travers de la rue."""
+    couv = ("tuile", "ardoise", "tuile", "brun", "bardeaux", "ardoise", "tuile", "cuivre", "brun", "tuile")
+    lib = [maison(l, p, e, i, couv[(i * 3 + i // 8) % 10]) for i, (l, p, e) in enumerate(((9, 11, 2), (7, 11, 2), (9, 11, 1), (11, 11, 2), (7, 11, 3), (9, 11, 3), (11, 11, 1), (9, 11, 2)) * 3)]
     rng = np.random.default_rng(4)
     for x in range(-129, 84):                                        # rues pavées
         for z in range(-50, 83):
@@ -258,21 +292,47 @@ def ville(b):
     for z in range(-44, 72, 12):
         if abs(z) > 20:
             b.coller(lib[int(rng.integers(len(lib)))], -111, BAS, z, 3)
-    from buildkit.assets import asset
-    for x, z, h, g in ((-17, 60, 24, 3), (-121, -26, 16, 5), (-120, 32, 17, 6), (76, 62, 18, 7)):
+    for x, z, h, g in ((-121, -26, 16, 5), (-120, 32, 17, 6), (76, 62, 18, 7), (-28, 50, 13, 3), (-5, 50, 11, 8)):
         b.coller(asset("chene_geant", h, "automne", g), x, BAS + 1, z, mode="vide")
-    fx, fz = -17, 71                                                  # fontaine
-    for x in range(-5, 6):
-        for z in range(-5, 6):
-            r = np.hypot(x, z)
-            if r < 5.4:
-                b.poser(fx + x, BAS, fz + z, TAILLE)
-                b.poser(fx + x, BAS + 1, fz + z, TAILLE if r > 4.2 else "water")
-    b.boite((fx, BAS + 1, fz), (fx, BAS + 4, fz), TAILLE)
-    pinacle(b, fx, BAS + 5, fz, 9, 1)
+    b.coller(asset("fontaine", 15, "marbre", 2, ruine=0.), -17, BAS + 1, 63)
+    y = BAS + 1
+    for i, (x, z, f, c) in enumerate(((-30, 74, "north", ("red_wool", "white_wool")), (-10, 76, "north", ("yellow_wool", "white_wool")), (-20, 78, "north", ("cyan_wool", "white_wool")), (-19, 47, "south", ("orange_wool", "white_wool")),
+                                      (-124, 14, "east", ("red_wool", "white_wool")), (-124, -20, "east", ("yellow_wool", "white_wool")), (-101, 18, "west", ("lime_wool", "white_wool")))):
+        etal(b, x, y, z, f, 5, c)
+        tonneaux(b, x + (7 if f in ("north", "south") else 0), y, z + (0 if f in ("north", "south") else -3), i)
+    for x, z, f, c in ((-3, 72, "west", "hay_block"), (-104, -18, "south", "spruce_planks"), (40, 62, "east", "barrel[facing=up]"), (-60, 63, "west", "hay_block")):
+        charrette(b, x, y, z, f, c)
+    puits(b, -122, y, 60)
+    for x in range(-108, 78, 18):                                     # lanternes en travers de la rue
+        if not -34 < x < 0:
+            guirlande(b, (x, y + 9, 57), (x, y + 9, 68), mou=2, pas=3)
     for x in range(-120, 82, 13):
         b.boite((x, BAS + 1, 62), (x, BAS + 3, 62), "spruce_fence", mode="vide")
         b.poser(x, BAS + 4, 62, "lantern", si_vide=True)
+
+
+def parvis(b):
+    """Colosses de part et d'autre du grand escalier, bannières, allées de peupliers, ruines du versant, barques."""
+    for s, t in ((1, 1), (-1, 1)):
+        b.coller(asset("gardien", 40, "mousse", 4 + s, ruine=0., socle=False), -83, 0, 26 * s, t, mode="vide")
+    for s in (1, -1):
+        for x in (-46, -34, -22, -10, 36, 48, 60, 72):
+            b.boite((x - 1, -1, 37 * s - 1), (x + 1, -1, 37 * s + 1), "moss_block")
+            b.coller(asset("peuplier", 13 + x % 4, "automne", x % 7), x, 0, 37 * s, mode="vide")
+    y0 = BAS - 18
+    for z in (12, -12):
+        banniere(b, -141, y0 + 40, z, "west", 16)
+    for z in (22, 33, -22, -33):
+        banniere(b, -98, BAS + 19, z, "west", 12)
+    for x in (-108, -66, -22, 24, 66):
+        banniere(b, x, y0 + 24, 87, "south", 13)
+    for x in (-66, -30, 10, 48, 70):
+        banniere(b, x, BAS + 19, 46, "south", 9)
+    for f, h, s, (x, z), _, y in LIEUX:
+        b.coller(asset(f, h, s, 3), x, y + 1, z, mode="vide")
+    for x, z, f in ((-153, 22, "south"), (-150, -14, "north"), (-155, 60, "east")):
+        if b.lire(x, -50, z).startswith("water"):
+            barque(b, x, -49, z, f)
 
 
 def construire():
@@ -282,14 +342,16 @@ def construire():
     enceinte(b)
     cathedrale(b)
     ville(b)
-    noms = b.masque(PIERRE, TAILLE, TOIT, TUILE, "calcite", "stripped_dark_oak_log")
+    noms = b.masque(PIERRE, TAILLE, TOIT, "calcite", "stripped_dark_oak_log")
     lierre(b, .10, 9, graine=3)
     peindre(b, (-40, 95), graine=4)
-    nuancer(b, TUILE, ["mangrove_planks", "bricks", "bricks", "granite", "acacia_planks"], bruit=.7, grain=.4, graine=8)
+    parvis(b)
     # forêt : partout où rien n'est bâti
     libre = np.ones(h.shape, bool)
     from scipy.ndimage import binary_dilation
     libre &= ~binary_dilation(noms.any(1), iterations=5)
+    for *_, (x, z), r, y in LIEUX:
+        libre &= np.hypot(X - x, Z - z) > r + 3
     p2 = np.where(libre & (h != BAS) & (h != -1), pente, 99.)
     semer_assets(b, h, p2, SITE, 5, dedans=False, marge=2)
     _semis(b, np.where(libre, h, YS[1]), SITE, 3)

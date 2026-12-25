@@ -51,8 +51,8 @@ def raccorder(b):
     formes = [forme(n) if n != "iron_bars" else "bars" for n in noms]
     pleins = [est_plein(n) or (f == "slab" and p.get("type") == "double") for n, f, p in zip(noms, formes, props)]
     # ce qui couvre tout le haut du bloc du dessous
-    couvre = [bool(q or (f == "slab" and p.get("type") == "bottom") or (f == "stairs" and p.get("half") == "bottom"))
-              for q, f, p in zip(pleins, formes, props)]
+    couvre = [bool(q or f == "leaves" or n in ("dirt_path", "farmland", "mud", "soul_sand") or (f == "slab" and p.get("type") == "bottom") or (f == "stairs" and p.get("half") == "bottom"))
+              for n, q, f, p in zip(noms, pleins, formes, props)]
     a, d = b.a, b.dim
 
     def voisin(i, j, k):
@@ -73,7 +73,9 @@ def raccorder(b):
         if est_plein(n) or (g == "slab" and p.get("type") == "double"):
             return not n.endswith(("shulker_box", "pumpkin", "melon"))
         if g == "stairs":
-            return p["facing"] == OPPOSE[face] and not p["shape"].startswith("outer")
+            dos = p["facing"]                        # le dos est plein, et un second côté dans un angle rentrant
+            cote = {"inner_left": GAUCHE[dos], "inner_right": OPPOSE[GAUCHE[dos]]}.get(p["shape"])
+            return OPPOSE[face] in (dos, cote) and not p["shape"].startswith("outer")
         if g == "trapdoor" and p["open"] == "true" and p["facing"] == face:         # trappe ouverte, dos plein contre nous
             return True
         if g == "fence_gate":

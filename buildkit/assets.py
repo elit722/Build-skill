@@ -1034,6 +1034,7 @@ def tronc_couche(b, H, th, rng, g):
 
 def presentoir(assets, nom="presentoir", ecart=6, colonnes=None, sol="grass_block"):
     """Range des assets en grille sur un sol plat, comme un catalogue à parcourir en jeu."""
+    from .finition import raccorder
     n = colonnes or max(1, int(np.ceil(np.sqrt(len(assets)))))
     cases, z = [], 0
     for i in range(0, len(assets), n):
@@ -1050,6 +1051,7 @@ def presentoir(assets, nom="presentoir", ecart=6, colonnes=None, sol="grass_bloc
     b.boite((-ecart, -1, -ecart), (X + ecart, -1, z), sol)
     for a, x, zz in cases:
         b.coller(a, x, 0, zz)
+    raccorder(b)
     return b
 
 
