@@ -1,36 +1,41 @@
 name: Essai Fabric et WorldEdit
 
 # Colle de vrais .schem avec WorldEdit et génère une structure rangée dans un mod, dans un serveur Fabric.
+# À la main, avec des commandes : fabrique ces assets, tuiles ou cartes, puis les colle, une machine par commande.
 # Avant la 1.20.1, WorldEdit pour Fabric refuse d'être piloté depuis la console : pas d'essai possible.
 # Contrat de Minecraft accepté par le propriétaire du dépôt pour ces tests (voir verifier.yml).
 on:
   push:
     paths: ["buildkit/export.py", "outils/essai_fabric.py", ".github/workflows/fabric.yml"]
   workflow_dispatch:
+    inputs:
+      commandes:
+        description: "Commandes buildkit à fabriquer puis coller, séparées par « ; » (vide : essais courants). Exemple : pack arbres ; carte recif_onirique 240 240 --graine 2"
+        default: ""
+      version:
+        description: "Version pour ces commandes, 1.20.1 ou plus récente"
+        default: "1.21"
 
 permissions:
   contents: read
 
 concurrency:
-  group: fabric-${{ github.ref }}
+  group: fabric-${{ inputs.commandes && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  fabric:
-    name: WorldEdit et Fabric en ${{ matrix.version }}, ${{ matrix.sujet }}
+  courant:
+    name: WorldEdit et Fabric en ${{ matrix.version }}
+    if: ${{ !inputs.commandes }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { version: "1.20.1", sujet: courant }
-          - { version: "1.21", sujet: courant }
-          - { version: "1.21", sujet: citadelle }
+        version: ["1.20.1", "1.21"]
     env:
       MINECRAFT_EULA: "true"
       V: ${{ matrix.version }}
-      SUJET: ${{ matrix.sujet }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,12 +43,47 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Fabriquer
         run: |
-          if [ $SUJET = citadelle ]; then python -m buildkit fabriquer exemples/citadelle.py --sans-rendu; exit; fi
           python -m buildkit asset corail_main 40 --theme crepuscule --versions $V --sans-rendu
           python -m buildkit asset chaumiere 18 --theme foret --versions $V --sans-rendu
           python -m buildkit prefab hautes_terres crete --batis 1 --versions $V --sans-rendu
           python -m buildkit fabriquer exemples/auberge.py --versions $V --sans-rendu
       - name: Coller avec WorldEdit, générer depuis un mod
+        run: python -u outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) --mod sortie/auberge/$V/mod exemple:auberge
+
+  demande:
+    name: Lire la demande
+    if: ${{ inputs.commandes }}
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.lire.outputs.liste }}
+    steps:
+      - id: lire
+        env:
+          C: ${{ inputs.commandes }}
+        run: python3 -c 'import json, os; print("liste=" + json.dumps([c.strip() for c in os.environ["C"].split(";") if c.strip()]))' >> "$GITHUB_OUTPUT"
+
+  coller:
+    name: ${{ matrix.commande }}
+    needs: demande
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        commande: ${{ fromJSON(needs.demande.outputs.liste) }}
+    env:
+      MINECRAFT_EULA: "true"
+      V: ${{ inputs.version }}
+      C: ${{ matrix.commande }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Fabriquer
+        run: python -c 'import os, shlex, subprocess, sys; sys.exit(subprocess.call([sys.executable, "-m", "buildkit", *shlex.split(os.environ["C"]), "--versions", os.environ["V"], "--sans-rendu"]))'
+      # Le catalogue d'un pack contient tous ses assets
+      - name: Coller avec WorldEdit
         run: |
-          mod=""; if [ $SUJET = courant ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
-          python -u outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
+          f=$(find sortie -name '*_catalogue.schem'); [ "$f" ] || f=$(find sortie -name '*.schem' | sort)
+          python -u outils/essai_fabric.py "$V" $f

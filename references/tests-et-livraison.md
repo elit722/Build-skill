@@ -23,7 +23,7 @@ gh api "repos/elit722/Build-skill/actions/runs/<id>/jobs" --jq '.jobs[] | [.id, 
 gh api repos/elit722/Build-skill/actions/jobs/<id>/logs | grep -E "ERREUR|ALERTE|en jeu|empreinte"
 ```
 
-Réussite : `blocs posés et relus à l'identique`. Vérifie que l'**empreinte** du journal est celle de ton rapport local : c'est la preuve que le fichier testé est celui que tu livres.
+Réussite : `blocs posés et relus à l'identique`, puis en 1.21 `collés à l'identique`. Vérifie que l'**empreinte** du journal est celle de ton rapport local : c'est la preuve que le fichier testé est celui que tu livres.
 
 - *Blocs perdus* : support manquant, ou bloc qui se transforme. Corrige le script.
 - *États corrigés par le jeu* : raccord faux. Corrige l'état, ou `buildkit/finition.py` si le moteur se trompe.
@@ -35,16 +35,27 @@ Limites : ces essais posent les blocs par commandes, dans un serveur sans mod. A
 
 ### WorldEdit et mod Fabric
 
-Le workflow « Essai Fabric et WorldEdit » (`outils/essai_fabric.py`) colle de vrais `.schem` avec WorldEdit en 1.20.1 et 1.21, compare le monde au fichier bloc par bloc, tourne une tuile, et génère une structure rangée dans un mod. WorldEdit réveille chaque bloc collé : ce qui est mal accroché tombe, alors que l'essai par commandes le laisse passer. Pour coller d'autres fichiers, lance `python outils/essai_fabric.py 1.21 <fichiers.schem>` depuis un workflow. Il se lance quand `buildkit/export.py` change, ou à la main dans l'onglet Actions. Plus ancien : impossible, WorldEdit pour Fabric n'y accepte pas les commandes de la console. Litematica, Forge et NeoForge n'ont jamais été essayés : dis-le à la livraison.
+En 1.21, le même workflow colle ensuite chaque `.schem` du script avec WorldEdit et recompare le monde au fichier. Cet essai est plus sévère : WorldEdit réveille chaque bloc collé, et ce qui est mal accroché tombe, alors que l'essai par commandes le laisse passer.
 
-### Assets, tuiles et cartes
+Pour un asset, un pack, des tuiles ou une carte sortis d'une commande, lance « Essai Fabric et WorldEdit » avec les commandes qui ont fabriqué les fichiers livrés, une machine par commande :
 
-Les commandes `asset`, `pack`, `prefab` et `carte` contrôlent et relisent leurs fichiers, mais ne passent pas en jeu. Pour les essayer, ajoute un script court dans `builds/` :
+```bash
+gh api -X POST repos/elit722/Build-skill/actions/workflows/fabric.yml/dispatches -f ref=main \
+  -f 'inputs[commandes]=pack arbres ; carte recif_onirique 240 240 --graine 2'
+```
+
+Mets ta branche dans `ref` si tu as ajouté une famille ou un thème. Un pack est jugé sur son catalogue, qui contient tous ses assets. L'empreinte du journal doit être celle du fichier livré : `gzip -dc <fichier>.schem | sha256sum | cut -c1-12`.
+
+Une tuile carrée est aussi collée après un quart de tour. Le lancement ordinaire, sans commande, génère en plus une structure rangée dans un vrai mod Fabric, en 1.20.1 et 1.21. Avant la 1.20.1, WorldEdit pour Fabric n'accepte pas les commandes de la console : pas d'essai possible. Litematica, Forge et NeoForge n'ont jamais été essayés : dis-le à la livraison.
+
+### Assets et cartes dans les autres versions
+
+Pour poser des assets ou un biome dans une version plus ancienne ou plus récente, ajoute un script court dans `builds/` :
 
 ```python
 from buildkit.assets import asset, presentoir
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), mur_max=99, flottant=True)
+EXPORT = dict(versions=["1.12.2", "26.4"], formats=("schem",), mur_max=99, flottant=True)
 
 def construire():
     return presentoir([asset(f, h, "crepuscule", g) for f, h, g in (("corail_main", 60, 1), ("portail", 36, 4), ("banian", 50, 2))], "essai_assets")

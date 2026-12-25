@@ -8,6 +8,7 @@ Avant la 1.21, chaque fichier est collé deux fois de suite, comme le demandent 
 Une tuile carrée est aussi collée après `//rotate 90`, pour vérifier le décalage d'un bloc annoncé dans les guides.
 --mod range la structure dans un vrai mod (.jar) et demande au jeu de la générer."""
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -163,7 +164,8 @@ def main():
             s.p.wait()
         print("\n".join(l[:220] for l in s.journal if re.search(r"(?i)worldedit|error|exception|clipboard|pasted|placing|override|structure|unknown", l)))
     for i, vol in enumerate(vols):
-        titre = f"{a.version} WorldEdit, {Path(a.fichiers[i]).name}"
+        octets = gzip.decompress(Path(a.fichiers[i]).read_bytes())
+        titre = f"{a.version} WorldEdit, {Path(a.fichiers[i]).name} (empreinte {hashlib.sha256(octets).hexdigest()[:12]})"
         o = np.asarray(vol.o) + (i * ECART, HAUT, 0)
         monde, etats = lire_monde(s.d / "world", vol.v, o, o + vol.taille - np.array([1, 1, 1]))
         comparer(vol, monde, etats, r, titre, ancien=not place)

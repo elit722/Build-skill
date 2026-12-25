@@ -72,6 +72,10 @@ jobs:
             racine="${nbt%%/data/*}"; reste="${nbt#*/data/}"
             python -m buildkit essayer-mod "$racine" "${reste%%/*}:$(basename "$nbt" .nbt)" --version ${{ matrix.version }}
           done
+      # Plus sévère que l'essai par commandes : WorldEdit réveille chaque bloc collé
+      - name: Coller avec WorldEdit
+        if: ${{ matrix.build && matrix.version == '1.21' }}
+        run: python -u outils/essai_fabric.py 1.21 $(find sortie -name '*.schem' | sort)
       - uses: actions/upload-artifact@v4
         if: ${{ always() && matrix.build }}
         with:
