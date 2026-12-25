@@ -148,6 +148,7 @@ def construire():
     semer(b, {"short_grass": 6, "fern": 4, "moss_carpet": 3, "azalea": 1, "flowering_azalea": .6, "pink_petals[flower_amount=4]": 1.5}, .5, graine=3)
     lierre(b, .16, 9, graine=3, support=("stone", "andesite", "tuff", "deepslate", "diorite"))
     b.vide((-52, -4, -42), (52, -2, 74))
+    b.poser(25, -1, 3, "air")                             # une touffe qui y perd sa terre
     return finir(b)
 
 

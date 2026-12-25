@@ -21,19 +21,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: "packs 1", faire: "B pack arbres champignons --sortie sortie/packs", quoi: "*_catalogue.schem" }
-          - { nom: "packs 2", faire: "B pack cristaux_et_coraux roches plantes_et_fossiles --sortie sortie/packs", quoi: "*_catalogue.schem" }
-          - { nom: "packs 3", faire: "B pack ruines_et_portails temples --sortie sortie/packs", quoi: "*_catalogue.schem" }
-          - { nom: "packs 4", faire: "B pack statues creatures_et_iles_du_ciel --sortie sortie/packs", quoi: "*_catalogue.schem" }
-          - { nom: "packs 5", faire: "B pack maisons maisons_abandonnees camps_orques_et_arenes --sortie sortie/packs", quoi: "*_catalogue.schem" }
-          - { nom: "tuiles foret_geante", faire: "B prefab foret_geante --sortie sortie/t & B prefab foret_geante --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
-          - { nom: "tuiles recif_onirique", faire: "B prefab recif_onirique --sortie sortie/t & B prefab recif_onirique --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
-          - { nom: "tuiles hautes_terres", faire: "B prefab hautes_terres --sortie sortie/t & B prefab hautes_terres --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
-          - { nom: "tuiles jungle_abyssale", faire: "B prefab jungle_abyssale --sortie sortie/t & B prefab jungle_abyssale --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
-          - { nom: "cartes foret et recif", faire: "B carte foret_geante 240 240 --graine 2 --sortie sortie/c & B carte recif_onirique 240 240 --graine 2 --sortie sortie/c; wait", quoi: "*.schem" }
-          - { nom: "cartes terres et jungle", faire: "B carte hautes_terres 240 240 --graine 3 --sortie sortie/c & B carte jungle_abyssale 240 240 --graine 2 --sortie sortie/c; wait", quoi: "*.schem" }
-          - { nom: "citadelle", faire: "B fabriquer exemples/citadelle.py", quoi: "citadelle.schem" }
-          - { nom: "exemples", faire: "for e in dragon_oriental auberge chateau_japonais dirigeable tour_cyberpunk canyon; do B fabriquer exemples/$e.py --versions 1.21; done", quoi: "*.schem" }
+          - { nom: "pack arbres", faire: "B pack arbres --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "pack champignons", faire: "B pack champignons --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "pack ruines_et_portails", faire: "B pack ruines_et_portails --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "pack temples", faire: "B pack temples --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "pack statues", faire: "B pack statues --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "pack creatures_et_iles_du_ciel", faire: "B pack creatures_et_iles_du_ciel --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "carte hautes_terres", faire: "B carte hautes_terres 240 240 --graine 3 --sortie sortie/c", quoi: "*.schem" }
+          - { nom: "carte jungle_abyssale", faire: "B carte jungle_abyssale 240 240 --graine 2 --sortie sortie/c", quoi: "*.schem" }
+          - { nom: "dragon", faire: "B fabriquer exemples/dragon_oriental.py --versions 1.21", quoi: "*.schem" }
     env:
       MINECRAFT_EULA: "true"
     steps:
