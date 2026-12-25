@@ -7,6 +7,7 @@ import re
 
 import numpy as np
 
+from .build import DROITE, FACES, GAUCHE, OPPOSE
 from .export import lire, data_palette
 from .finition import composantes, est_plein
 from .versions import BlocInconnu, forme, lire_etat
@@ -105,57 +106,117 @@ def _au_sol(b):
     return s
 
 
-def sans_support(b, au_sol=None):
-    """[(nom, masque)] des blocs que le jeu ferait tomber ou disparaître faute d'appui. Voir finition.purger pour les ôter."""
-    from .build import OPPOSE
-    noms, props = zip(*(lire_etat(e) for e in b.etats))
-    a, r = b.a, []
-    au_sol = _au_sol(b) if au_sol is None else au_sol
+_VERS = {"up": (0, 1, 0), "down": (0, -1, 0), **{f: (x, 0, z) for f, (x, z) in FACES.items()}}
+_INVERSE = {"up": "down", "down": "up", **OPPOSE}
+_FRAGILES = re.compile("lantern$|torch$|candle$|carpet$|door$|pressure_plate$|rail$|^lever$|_button$|^snow$|_coral(_wall)?(_fan)?$|^sea_pickle$|^cactus$|^sugar_cane$"
+                       "|^(cave|weeping)_vines|^hanging_roots$|^spore_blossom$|^pale_hanging_moss$|^pointed_dripstone$|^dead_bush$|^(red|brown)_mushroom$|_roots$|_sprouts$"
+                       "|_fungus$|^vine$|^glow_lichen$|^sculk_vein$|amethyst_(cluster|bud)$|^ladder$|wall_banner$|wall_sign$|_bed$")
+_CREUX = {"composter", "honey_block", "structure_void", "dirt_path", "grass_path", "farmland"}
 
-    def sel(f):
-        return np.array([bool(f(n, p)) for n, p in zip(noms, props)])[a]
-    appui = sel(lambda n, p: est_plein(n) or (forme(n) == "slab" and p["type"] != "bottom") or (forme(n) == "stairs" and p["half"] == "top"))
-    quelque = sel(lambda n, p: n not in ("air", "water", "lava") and not _PLANTES.match(n) and forme(n) not in ("torch", "carpet"))
-    porte_fin = appui | sel(lambda n, p: forme(n) in ("fence", "wall", "chain") or n in ("iron_bars", "hopper", "end_rod"))
-    va, vq, vf = _voisins(appui), _voisins(quelque), _voisins(porte_fin)
-    va["down"] = va["down"] | au_sol
-    vq["down"] = vq["down"] | au_sol
-    vf["down"] = vf["down"] | au_sol
-    r.append(("blocs à gravité sans support, ils tomberaient", sel(lambda n, p: GRAVITE.search(n)) & ~(vq["down"] & ~_voisins(sel(lambda n, p: n in ECRASABLES))["down"] | au_sol)))
-    regles = [
-        ("lanternes", lambda n, p: n.endswith("lantern") and "hanging" in p and p["hanging"] == "false", vf["down"]),
-        ("lanternes suspendues", lambda n, p: p.get("hanging") == "true" and n.endswith("lantern"),
-         vf["up"] | _voisins(sel(lambda n, p: forme(n) == "slab" or forme(n) == "stairs"))["up"]),
-        ("torches", lambda n, p: forme(n) == "torch" and "wall" not in n, vf["down"]),
-        ("bougies", lambda n, p: n.endswith("candle"), vf["down"]),
-        ("tapis", lambda n, p: forme(n) == "carpet", vq["down"]),
-        ("portes, bas", lambda n, p: forme(n) == "door" and p["half"] == "lower", va["down"]),
-        ("portes, haut", lambda n, p: forme(n) == "door" and p["half"] == "upper", _voisins(sel(lambda n, p: forme(n) == "door" and p["half"] == "lower"))["down"]),
-        ("plaques et rails", lambda n, p: forme(n) == "pressure_plate" or n.endswith("rail"), va["down"]),
-        ("neige en couche", lambda n, p: n == "snow", va["down"] | _voisins(sel(lambda n, p: forme(n) == "leaves"))["down"]),
-        ("plantes", lambda n, p: _PLANTES.match(n) and p.get("half") != "upper", _voisins(np.isin(noms, list(sols("poppy", b.v)))[a])["down"] | au_sol),
-        ("plantes doubles, haut", lambda n, p: _PLANTES.match(n) and p.get("half") == "upper",
-         _voisins(sel(lambda n, p: _PLANTES.match(n) and p.get("half") == "lower"))["down"]),
-    ]
+
+def faces(nom, p):
+    """Ce qu'un bloc offre à ses voisins, comme le jeu en juge : (faces pleines, faces dont le centre porte une lanterne ou une torche)."""
+    f, six = forme(nom), set(_VERS)
+    pleines = set()
+    if f == "slab":
+        pleines = {"double": six, "top": {"up"}, "bottom": {"down"}}[p["type"]]
+    elif f == "stairs":
+        c, s = p["facing"], p.get("shape", "straight")
+        pleines = {"up" if p["half"] == "top" else "down", *({c} if not s.startswith("outer") else ()),
+                   *({GAUCHE[c]} if s == "inner_left" else {DROITE[c]} if s == "inner_right" else ())}
+    elif f == "trapdoor":
+        pleines = {OPPOSE[p["facing"]]} if p["open"] == "true" else {"up" if p["half"] == "top" else "down"}
+    elif nom in _CREUX:
+        pleines = {"down"} if nom not in ("honey_block", "structure_void") else set()
+    elif est_plein(nom) or nom in ("mangrove_roots", "spawner", "trial_spawner", "vault"):
+        pleines = six
+    centre = pleines & {"up", "down"}
+    if (f in ("fence", "wall", "glass_pane", "stained_glass_pane", "bars") or f == "chain" and p.get("axis", "y") == "y" or nom == "decorated_pot"
+            or (f == "lightning_rod" or nom == "end_rod") and p.get("facing") in ("up", "down")):
+        centre = {"up", "down"}
+    elif f == "fence_gate" and p.get("open") == "false":
+        centre = {"up"}                                   # rien ne pend sous un portillon
+    return pleines, centre
+
+
+def sans_support(b, au_sol=None):
+    """[(nom, masque)] des blocs que le jeu ferait tomber ou disparaître faute d'appui. Voir finition.purger pour les ôter.
+
+    Le jeu ne le vérifie qu'au prochain changement voisin : un bloc mal accroché tient avec /setblock et tombe quand WorldEdit le colle."""
+    etats, a = [lire_etat(e) for e in b.etats], b.a
+    offre = [faces(n, p) for n, p in etats]
+    table = lambda f: np.array([bool(f(n, p)) for n, p in etats])
+    nomme = lambda motif: table(lambda n, p: re.search(motif, n))
+    X, Y, Z = np.nonzero(table(lambda n, p: _FRAGILES.search(n) or _PLANTES.match(n) or GRAVITE.search(n))[a])      # on ne regarde que ces blocs et leurs voisins
+    if not len(X):
+        return []
+    ici, P = a[X, Y, Z], np.pad(a, 1)
+    a_cote = {f: P[X + 1 + dx, Y + 1 + dy, Z + 1 + dz] for f, (dx, dy, dz) in _VERS.items()}
+    au_sol = (_au_sol(b) if au_sol is None else au_sol)[X, Y, Z]
+    feuille = table(lambda n, p: forme(n) == "leaves")
+    r = []
+
+    def contre(vers, quoi=0, feuilles=False):
+        """Le voisin du côté `vers` offre-t-il la face qui nous touche ?"""
+        return (np.array([_INVERSE[vers] in o[quoi] for o in offre]) | feuille & feuilles)[a_cote[vers]]
+
+    def regle(nom, f, ok):
+        """f(nom, propriétés) choisit les blocs, ok() dit lesquels tiennent."""
+        t = table(f)
+        if t.any() and (m := t[ici] & ~ok()).any():
+            q = np.zeros(a.shape, bool)
+            q[X[m], Y[m], Z[m]] = True
+            r.append((nom, q))
+    sol, centre = lambda: contre("down") | au_sol, lambda: contre("down", 1) | au_sol
+    plafond, crochet = lambda: contre("up"), lambda: contre("up", 1)
+    sur = lambda motif: nomme(motif)[a_cote["down"]]
+    sous = lambda motif: nomme(motif)[a_cote["up"]]
+    occupe = table(lambda n, p: n not in ("air", "water", "lava") and not _PLANTES.match(n) and forme(n) not in ("torch", "carpet"))
+    terre = lambda nom: np.isin([n for n, _ in etats], list(sols(nom, b.v)))[a_cote["down"]] | au_sol
+    commande = lambda n: n == "lever" or n.endswith("_button")
+
+    regle("blocs à gravité sans support, ils tomberaient", lambda n, p: GRAVITE.search(n),
+          lambda: (occupe & ~table(lambda n, p: n in ECRASABLES))[a_cote["down"]] | au_sol)
+    regle("lanternes sans support", lambda n, p: n.endswith("lantern") and p.get("hanging") == "false", centre)
+    regle("lanternes suspendues sans support", lambda n, p: n.endswith("lantern") and p.get("hanging") == "true", crochet)
+    regle("torches sans support", lambda n, p: forme(n) == "torch" and "wall" not in n, centre)
+    regle("bougies sans support", lambda n, p: n.endswith("candle"), centre)
+    regle("tapis sans support", lambda n, p: forme(n) == "carpet", lambda: occupe[a_cote["down"]] | au_sol)
+    regle("portes sans support", lambda n, p: forme(n) == "door" and p["half"] == "lower", sol)
+    regle("portes sans leur bas", lambda n, p: forme(n) == "door" and p["half"] == "upper", lambda: table(lambda n, p: forme(n) == "door" and p["half"] == "lower")[a_cote["down"]])
+    regle("plaques et rails sans support", lambda n, p: forme(n) == "pressure_plate" or n.endswith("rail"), sol)
+    regle("leviers ou boutons sans support", lambda n, p: commande(n) and p.get("face") == "floor", sol)
+    regle("leviers ou boutons sans plafond", lambda n, p: commande(n) and p.get("face") == "ceiling", plafond)
+    regle("neige en couche sans support", lambda n, p: n == "snow", lambda: (contre("down", feuilles=True) | au_sol) & ~sur("^(packed_|frosted_)?ice$"))
+    regle("coraux sans support", lambda n, p: re.search("_coral(_fan)?$", n), sol)
+    regle("concombres de mer sans support", lambda n, p: n == "sea_pickle", lambda: centre() | sur("(stairs|leaves)$"))
+    regle("cactus sans sable dessous", lambda n, p: n == "cactus", lambda: sur("^(cactus|(suspicious_|red_)?sand)$") | au_sol)
+    regle("cannes à sucre sans support", lambda n, p: n == "sugar_cane", lambda: sur(r"^(sugar_cane|(red_)?sand|grass_block|(coarse_|rooted_)?dirt|podzol|mud|moss_block)$") | au_sol)
+    regle("racines ou lianes de grotte sans plafond", lambda n, p: re.search("^(cave|weeping)_vines|^hanging_roots$", n), lambda: plafond() | sous("^(cave|weeping)_vines_plant$"))
+    regle("fleurs de spores sans plafond", lambda n, p: n == "spore_blossom", crochet)
+    regle("mousses pendantes sans plafond", lambda n, p: n == "pale_hanging_moss", lambda: contre("up", feuilles=True) | sous("^pale_hanging_moss$"))
+    regle("stalactites sans plafond", lambda n, p: n == "pointed_dripstone" and p["vertical_direction"] == "down", lambda: plafond() | sous("^pointed_dripstone$"))
+    regle("stalagmites sans support", lambda n, p: n == "pointed_dripstone" and p["vertical_direction"] == "up", lambda: sol() | sur("^pointed_dripstone$"))
+    regle("plantes sans support", lambda n, p: _PLANTES.match(n) and p.get("half") != "upper", lambda: terre("poppy"))
+    regle("plantes doubles sans leur bas", lambda n, p: _PLANTES.match(n) and p.get("half") == "upper",
+          lambda: table(lambda n, p: _PLANTES.match(n) and p.get("half") == "lower")[a_cote["down"]])
     for plante in ("dead_bush", "red_mushroom", "brown_mushroom", "warped_roots", "crimson_roots", "nether_sprouts", "warped_fungus", "crimson_fungus"):
-        if plante in noms:
-            regles.append((plante, lambda n, p, q=plante: n == q, _voisins(np.isin(noms, list(sols(plante, b.v)))[a])["down"] | au_sol))
-    r += [(f"{nom} sans support", sel(f) & ~ok) for nom, f, ok in regles]
-    if "vine" in noms:
-        occupe, tient = _voisins(sel(lambda n, p: n not in ("air", "water", "vine") and not _PLANTES.match(n))), np.zeros(a.shape, bool)
-        for face in ("north", "south", "east", "west", "up"):
-            m = sel(lambda n, p, q=face: n == "vine" and p.get(q) == "true")
-            tient |= m & (occupe[face] | _voisins(m)["up"])
-        r.append(("lianes sans rien derrière", sel(lambda n, p: n == "vine") & ~tient))
-    for face in ("north", "south", "east", "west"):
-        r.append(("échelles, torches ou panneaux muraux sans mur derrière",
-                  sel(lambda n, p: (n == "ladder" or n.endswith("wall_torch") or forme(n) == "wall_sign") and p.get("facing") == face) & ~va[OPPOSE[face]]))
-        r.append(("bannières murales sans mur derrière", sel(lambda n, p: n.endswith("wall_banner") and p.get("facing") == face) & ~vq[OPPOSE[face]]))
-        r.append(("leviers ou boutons sans mur derrière", sel(lambda n, p: (n == "lever" or n.endswith("_button")) and p.get("face") == "wall" and p.get("facing") == face) & ~va[OPPOSE[face]]))
-        for part, vers in (("head", OPPOSE[face]), ("foot", face)):
-            autre = _voisins(sel(lambda n, p: n.endswith("_bed") and p.get("part") != part and p.get("facing") == face))[vers]
-            r.append(("lits coupés en deux", sel(lambda n, p: n.endswith("_bed") and p.get("part") == part and p.get("facing") == face) & ~autre))
-    return [(n, m) for n, m in r if m.any()]
+        regle(f"{plante} sans support", lambda n, p: n == plante, lambda: terre(plante))
+    for face in _VERS:                                    # une face de liane ou de lichen sans rien de plein derrière disparaît ; une liane tient aussi à celle du dessus
+        regle("lianes sans rien de plein derrière", lambda n, p: n == "vine" and p.get(face) == "true",
+              lambda: contre(face, feuilles=True) | (face != "up") & table(lambda n, p: n == "vine" and p.get(face) == "true")[a_cote["up"]])
+        regle("lichens sans rien de plein derrière", lambda n, p: n in ("glow_lichen", "sculk_vein") and p.get(face) == "true", lambda: contre(face, feuilles=True))
+        regle("cristaux sans support", lambda n, p: re.search("amethyst_(cluster|bud)$", n) and p.get("facing") == _INVERSE[face], lambda: contre(face))
+    for face in FACES:
+        dos, ainsi = _INVERSE[face], lambda f: lambda n, p: p.get("facing") == face and f(n, p)
+        regle("échelles ou torches murales sans mur derrière", ainsi(lambda n, p: n == "ladder" or n.endswith("wall_torch")), lambda: contre(dos))
+        regle("bannières ou panneaux muraux sans mur derrière", ainsi(lambda n, p: n.endswith("wall_banner") or forme(n) == "wall_sign"), lambda: occupe[a_cote[dos]])
+        regle("leviers ou boutons sans mur derrière", ainsi(lambda n, p: commande(n) and p.get("face") == "wall"), lambda: contre(dos))
+        regle("coraux muraux sans mur derrière", ainsi(lambda n, p: n.endswith("coral_wall_fan")), lambda: contre(dos))
+        for part, vers in (("head", dos), ("foot", face)):
+            regle("lits coupés en deux", ainsi(lambda n, p: n.endswith("_bed") and p.get("part") == part),
+                  lambda: table(lambda n, p: n.endswith("_bed") and p.get("part") != part and p.get("facing") == face)[a_cote[vers]])
+    return r
 
 
 def controler_build(b, flottant=False, mur_max=12, rapport=None):

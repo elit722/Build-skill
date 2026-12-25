@@ -1,6 +1,6 @@
 ---
 name: build-minecraft
-description: Construire des builds Minecraft Java en blocs et livrer un schematic testé en jeu - bâtiments, mégabuilds, créatures, packs d'assets (arbres, coraux, ruines, statues), préfabs et cartes de biome, structures de mod. À utiliser dès qu'on demande un build, une map, un asset, un .schem, .schematic, .litematic ou une structure .nbt, de la 1.12.2 aux versions récentes.
+description: Construire en blocs pour Minecraft Java (bâtiment, mégabuild, créature, pack d'assets, préfab ou carte de biome, structure de mod) et livrer un .schem, .litematic ou .nbt testé en jeu.
 ---
 
 # Build Minecraft

@@ -139,5 +139,6 @@ for k in range(3):
 | Asset | `//paste -a`, à l'endroit du pied ; les racines descendent sous le sol, tourner avec `//rotate 90` |
 | Assets au pinceau | `//schembrush` (extension) ou un outil équivalent, avec tout le dossier d'une catégorie |
 | Tuile ou carte | `//paste` **sans** `-a` : l'air du fichier dégage le terrain. Se placer à la hauteur voulue pour la surface ; pour des tuiles de 80, avancer de 80 blocs exactement entre deux collages |
+| Tuile tournée | Elle se décale d'un bloc. Après `//rotate 90`, se placer un bloc plus à l'ouest ; après 180, un bloc à l'ouest et un au nord ; après 270, un bloc au nord |
 
 Les catalogues servent à choisir en jeu, dans un monde plat.

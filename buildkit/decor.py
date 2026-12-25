@@ -36,7 +36,9 @@ def tonneaux(b, x, y, z, graine=0, n=4):
             if b.nom_en(x + u, y + v, z + w) == "air":
                 b.poser(x + u, y + v, z + w, sortes[rng.integers(len(sortes))])
         if b.nom_en(x + u, y + h, z + w) == "air" and rng.random() < .4:
-            b.poser(x + u, y + h, z + w, ["lantern", "spruce_trapdoor[half=bottom,facing=north]", "potted_fern", "candle[candles=3,lit=true]"][rng.integers(4)])
+            objet = ["lantern", "spruce_trapdoor[half=bottom,facing=north]", "potted_fern", "candle[candles=3,lit=true]"][rng.integers(4)]
+            creux = b.nom_en(x + u, y + h - 1, z + w) == "composter"            # une lanterne ou une bougie n'y tient pas
+            b.poser(x + u, y + h, z + w, "potted_fern" if creux and objet[0] in "lc" else objet)
 
 
 def etal(b, x, y, z, f="south", largeur=5, toile=("red_wool", "white_wool"), bois="spruce", marchandises=None):
@@ -140,8 +142,9 @@ def guirlande(b, p, q, lampe="lantern", mou=2, pas=4, corde="chain"):
         if y_av is not None and abs(y - y_av) > 1:
             for v in range(min(y, y_av) + 1, max(y, y_av)):
                 b.poser(x, v, z, f"{corde}[axis=y]", True)
-        if i % pas == pas // 2:
-            b.poser(x, y - 1, z, f"{lampe}[hanging=true]" if "lantern" in lampe else lampe, True)
+        if i % pas == pas // 2 and b.nom_en(x, y - 1, z) == b.nom_en(x, y - 2, z) == "air":
+            b.poser(x, y - 1, z, f"{corde}[axis=y]")                            # rien ne tient sous un maillon couché
+            b.poser(x, y - 2, z, f"{lampe}[hanging=true]" if "lantern" in lampe else lampe)
         y_av = y
 
 

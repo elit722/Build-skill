@@ -301,6 +301,33 @@ def test_sable_sur_une_liane():
     assert [b.nom_en(1, y, 0) for y in range(1, 5)] == ["sand"] * 4 and not sans_support(b)
 
 
+def test_appuis_comme_en_jeu():
+    """Relevé en collant avec WorldEdit : une lanterne sous un maillon couché ou un escalier renversé tombe, alors que /setblock la laisse."""
+    from buildkit.controle import sans_support
+
+    def tiennent(objet, appuis, dx, dy, dz):
+        b = Build("x", (0, 3 * len(appuis)), (0, 4), (0, 4))
+        for i, e in enumerate(appuis):
+            b.poser(3 * i + 1, 2, 2, objet)
+            b.poser(3 * i + 1 + dx, 2 + dy, 2 + dz, e)
+        tombe = {int(x) for _, m in sans_support(b, np.zeros(b.a.shape, bool)) for x in np.nonzero((m & (b.a == b.id(objet))).any((1, 2)))[0]}
+        return [3 * i + 1 not in tombe for i in range(len(appuis))]
+    esc = "oak_stairs[facing={},half={}]"
+    bons = ["stone", "glass", "chain[axis=y]", "oak_fence", "stone_brick_wall", "iron_bars", "end_rod[facing=up]"]
+    dessus = ["chain[axis=x]", esc.format("north", "top"), "oak_slab[type=top]", "oak_fence_gate[open=false]", "oak_leaves[persistent=true]", "oak_trapdoor[half=top,open=false]"]
+    assert tiennent("lantern[hanging=true]", bons + [esc.format("north", "bottom"), "oak_slab[type=bottom]", "oak_trapdoor[half=bottom,open=false]", "composter"], 0, 1, 0) == [True] * 11
+    assert tiennent("soul_lantern[hanging=true]", dessus, 0, 1, 0) == [False] * 6
+    for objet in ("lantern[hanging=false]", "candle", "torch"):
+        assert tiennent(objet, bons + [esc.format("north", "top"), "oak_slab[type=top]", "oak_fence_gate[open=false]"], 0, -1, 0) == [True] * 10, objet
+        assert tiennent(objet, ["composter", "dirt_path", "chain[axis=z]", esc.format("north", "bottom"), "oak_slab[type=bottom]", "oak_leaves[persistent=true]"], 0, -1, 0) == [False] * 6, objet
+    murs = ["stone", esc.format("south", "bottom"), "oak_slab[type=double]", "oak_trapdoor[open=true,facing=north]"]
+    creux = [esc.format("north", "bottom"), "oak_slab[type=top]", "oak_fence", "oak_trapdoor[open=true,facing=south]"]
+    for objet in ("ladder[facing=south]", "wall_torch[facing=south]", "vine[north=true]", "glow_lichen[north=true]", "amethyst_cluster[facing=south]", "stone_button[face=wall,facing=south]"):
+        assert tiennent(objet, murs + creux, 0, 0, -1) == [True] * 4 + [False] * 4, objet
+        assert tiennent(objet, ["oak_leaves[persistent=true]"], 0, 0, -1) == [objet[0] in "vg"], objet
+    assert tiennent("dead_brain_coral_fan", ["stone", "oak_slab[type=top]", "oak_fence", "oak_slab[type=bottom]"], 0, -1, 0) == [True, True, False, False]
+
+
 def test_finition_durable():
     """Ce qui change tout seul en jeu est figé : cuivre ciré, nylium et herbe à l'abri remplacés."""
     b = Build("x", (0, 5), (0, 2), (0, 0))
