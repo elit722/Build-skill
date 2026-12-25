@@ -3,7 +3,7 @@
 Les packs complets, un schematic par asset : python -m buildkit pack --sortie packs"""
 from buildkit.packs import echantillon
 
-EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, mur_max=99, ambiance="jour", plans=dict(allee=dict(azimut=0, elevation=32, zoom=1.35)))
+EXPORT = dict(versions=["1.21"], formats=("schem",), face=0, mur_max=99, ambiance="jour", plans=dict(allee=dict(azimut=0, elevation=32)))
 
 
 def construire():

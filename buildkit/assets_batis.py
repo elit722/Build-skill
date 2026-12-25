@@ -310,7 +310,7 @@ def obelisque(b, H, s, rng, g, ruine=0.):
             y = 4 - round(1.6 * (1 - (u / r) ** 2))
             b.poser(sx * r, y, u, "chain[axis=z]", si_vide=True)
             b.poser(u, y, sx * r, "chain[axis=x]", si_vide=True)
-    ruiner(b, ruine, g, pas_moins=.3)
+    ruiner(b, ruine, g, pas_moins=.62)
     habiller(b, s, g, .3, .06)
 
 

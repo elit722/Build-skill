@@ -78,13 +78,13 @@ def generer(a):
     elif a.cmd == "pack":
         for n in a.nom or PACKS:
             l, cat = pack(n, d, a.nombre, vs, fs)
-            image(cat, f"{n}/{n}_catalogue", azimut=0, elevation=33, zoom=1.5)
+            image(cat, f"{n}/{n}_catalogue", azimut=0, elevation=38)
             print(n, len(l), "assets", flush=True)
     elif a.cmd == "prefab":
         from .export import exporter
         for i, n in enumerate(a.relief or RELIEFS):
             b = prefab(a.biome, n, a.taille, a.graine + i, batis=a.batis)
-            b.nom = f"{a.biome}_{n}"
+            b.nom = f"{a.biome}_{n}" + ("_lieu" if a.batis else "")
             exporter(b, d, vs, fs)
             image(b, b.nom, scene=dict(socle="fond"), azimut=30, elevation=30, ambiance=BIOMES[a.biome].ambiance.get("ambiance", "jour"))
             print(b.nom, *b.dim, flush=True)

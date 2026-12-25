@@ -416,6 +416,8 @@ class Scene:
         ext = np.unique(np.concatenate([i[np.lexsort((i[:, k], i[:, m]))][np.r_[0, np.flatnonzero(np.diff(np.sort(i[:, m]))) + 1]]
                                         for k in range(3) for m in range(3) if k != m] + [i[:: max(1, len(i) // 20000)]]), axis=0)
         self.points = np.unique((ext[:, None] + np.array([[n >> k & 1 for k in range(3)] for n in range(8)])).reshape(-1, 3), axis=0).astype(float)
+        if (self.points[:, 1] > self.sol).any():             # ce qui est sous le sol ne compte pas dans le cadrage
+            self.points = self.points[self.points[:, 1] > self.sol]
         self.saut = np.minimum(d, 200).astype(np.int32)
         atlas = Atlas()
         blocs = [paves(e, atlas) if e not in ("air", "cave_air", "structure_void", "barrier", "light") else [] for e in etats]
@@ -456,13 +458,14 @@ class Scene:
         d = np.cross([0, 1., 0], v) if abs(v[1]) < .999 else np.array([np.cos(az), 0, -np.sin(az)])
         d /= np.linalg.norm(d)
         h = np.cross(v, d)
-        # cadrage sur les blocs réels, pas sur la boîte
-        if cible is None and oeil is None:
-            q = self.points - c
-            for _ in range(2):                             # recentre l'ensemble dans l'image
-                qd, qh = q @ d, q @ h
-                q = q - d * (qd.max() + qd.min()) / 2 - h * (qh.max() + qh.min()) / 2
-            c = c + (self.points - c - q)[0]
+        f = np.tan(np.radians(ouverture) / 2)
+        # cadrage sur les blocs réels, pas sur la boîte : l'ensemble est recentré tel qu'il apparaît, perspective comprise
+        for _ in range(12 if cible is None and oeil is None else 0):
+            u, w, p = (self.points - c) @ d, (self.points - c) @ h, (self.points - c) @ v
+            r = 0. if ortho else max((np.abs(u) / f * H / W + p).max(), (np.abs(w) / f + p).max())
+            k = 1. if ortho else r / (r - p)
+            u, w = u * k, w * k
+            c = c + d * (u.max() + u.min()) / 2 + h * (w.max() + w.min()) / 2
         coins = self.points - c
         u, w, p = coins @ d, coins @ h, coins @ v
         tx, ty = (np.arange(W) + .5) / W * 2 - 1, 1 - (np.arange(H) + .5) / H * 2
@@ -472,7 +475,6 @@ class Scene:
             O = c + v * r + tx[None, :, None] * e * d + ty[:, None, None] * e * H / W * h
             D = np.broadcast_to(-v, O.shape).copy()
         else:
-            f = np.tan(np.radians(ouverture) / 2)
             if oeil is None:
                 r = distance or max((np.abs(u) / f * H / W + p).max(), (np.abs(w) / f + p).max()) * 1.05 / zoom
                 oeil = c + v * r
@@ -549,7 +551,7 @@ def vues(b, dossier, taille=(1100, 825), noms=None, silhouette=True, face=0, cou
     for n, r in (plans or {}).items():
         images[n] = s.vue(taille=taille, **{k: tuple(np.subtract(v, s.o)) if k in ("oeil", "cible") else v for k, v in r.items()})
     if ambiance:                                           # une vue d'ambiance : lumière chaude, lanternes allumées
-        images[ambiance] = s.vue(azimut=face - 28, elevation=9, taille=taille, zoom=1.15, ambiance=ambiance, exposition=1.4 if ambiance == "nuit" else 1.)
+        images[ambiance] = s.vue(azimut=face - 28, elevation=9, taille=taille, ambiance=ambiance, exposition=1.4 if ambiance == "nuit" else 1.)
     if silhouette:
         images["silhouette"] = s.vue(azimut=35 + face, elevation=8, taille=taille, silhouette=True)
     if coupe:

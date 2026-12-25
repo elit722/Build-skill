@@ -4,7 +4,9 @@
     python -m buildkit asset portail 40 --theme sculk --nombre 5   # des variantes d'une seule famille
 
 Une recette est une liste de (famille, (hauteur_min, hauteur_max), thèmes[, options])."""
+import sys
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -68,10 +70,14 @@ def _un(a):
 def fabriquer(recettes, dossier=None, versions=("1.21",), formats=("schem",), coeurs=None):
     """Fabrique et écrit les assets de recette(), un processus par cœur. Renvoie les builds dans l'ordre."""
     t = [(r, dossier, versions, formats) for r in recettes]
-    if len(t) < 3 or coeurs == 1:
-        return [_un(a) for a in t]
-    with ProcessPoolExecutor(coeurs, get_context("spawn")) as e:                  # fork ne supporte pas les boucles parallèles de numba
-        return list(e.map(_un, t))
+    principal = getattr(sys.modules["__main__"], "__file__", None)
+    if len(t) > 2 and coeurs != 1 and (principal is None or Path(principal).exists()):         # un script lu sur l'entrée standard ne se relance pas
+        try:
+            with ProcessPoolExecutor(coeurs, get_context("spawn")) as e:                       # fork ne supporte pas les boucles parallèles de numba
+                return list(e.map(_un, t))
+        except BrokenProcessPool:                                                              # script sans `if __name__ == "__main__":`
+            pass
+    return [_un(a) for a in t]
 
 
 def pack(nom, dossier, nombre=3, versions=("1.21",), formats=("schem",), catalogue=True):

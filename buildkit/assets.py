@@ -1033,22 +1033,27 @@ def tronc_couche(b, H, th, rng, g):
 # -- présentation --------------------------------------------------------------------------------------------------------------
 
 def presentoir(assets, nom="presentoir", ecart=6, colonnes=None, sol="grass_block"):
-    """Range des assets en grille sur un sol plat, comme un catalogue à parcourir en jeu."""
+    """Range des assets en rangs centrés sur un sol plat, comme un catalogue à parcourir en jeu. Sans colonnes : des rangs de largeur égale."""
     from .finition import raccorder
-    n = colonnes or max(1, int(np.ceil(np.sqrt(len(assets)))))
+    large = [a.dim[0] + ecart for a in assets]
+    cote = max(max(large), 1.1 * sum(l * (a.dim[2] + ecart) for l, a in zip(large, assets)) ** .5)
+    rangs = [[]]
+    for a, l in zip(assets, large):
+        if rangs[-1] and (len(rangs[-1]) >= colonnes if colonnes else sum(q.dim[0] + ecart for q in rangs[-1]) + l * .6 > cote):
+            rangs.append([])
+        rangs[-1].append(a)
+    X = max(sum(a.dim[0] + ecart for a in r) for r in rangs)
     cases, z = [], 0
-    for i in range(0, len(assets), n):
-        rang = assets[i:i + n]
-        prof, x = max(a.dim[2] for a in rang), 0
-        for a in rang:
+    for r in rangs:
+        prof, x = max(a.dim[2] for a in r), (X - sum(a.dim[0] + ecart for a in r)) // 2
+        for a in r:
             cases.append((a, x - int(a.o[0]), z + prof // 2 - int(a.o[2]) - a.dim[2] // 2))
             x += a.dim[0] + ecart
         z += prof + ecart
-    X = max(p[1] + int(p[0].o[0]) + p[0].dim[0] for p in cases)
     bas, haut = min(int(a.o[1]) for a in assets), max(int(a.o[1]) + a.dim[1] for a in assets)
-    b = Build(nom, (-ecart, X + ecart), (min(bas, -2), haut), (-ecart, z))
-    b.boite((-ecart, min(bas, -2), -ecart), (X + ecart, -1, z), "dirt")
-    b.boite((-ecart, -1, -ecart), (X + ecart, -1, z), sol)
+    b = Build(nom, (-ecart, X), (min(bas, -2), haut), (-ecart, z))
+    b.boite((-ecart, min(bas, -2), -ecart), (X, -1, z), "dirt")
+    b.boite((-ecart, -1, -ecart), (X, -1, z), sol)
     for a, x, zz in cases:
         b.coller(a, x, 0, zz)
     raccorder(b)
