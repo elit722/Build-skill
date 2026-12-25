@@ -135,6 +135,19 @@ def test_finir_raccorde():
     assert "east=true" in b.lire(0, 0, 2) and "west=false" in b.lire(0, 0, 2)
 
 
+def test_fond_de_terrain_ferme():
+    """Le bas d'un terrain ne contient rien qui tombe ; un asset sur une petite plage garde son sable."""
+    b = Build("t", (0, 9), (0, 9), (0, 9))
+    b.boite((0, 0, 0), (9, 1, 9), "sand")
+    b.boite((0, 0, 0), (4, 0, 9), "gravel")
+    finir(b)
+    assert (b.lire(9, 0, 9), b.lire(0, 0, 0), b.lire(9, 1, 9)) == ("sandstone", "stone", "sand")
+    b = Build("a", (0, 9), (0, 9), (0, 9))
+    b.boite((3, 0, 3), (5, 0, 5), "sand")
+    b.boite((0, 1, 0), (9, 1, 9), "stone")
+    assert finir(b).lire(4, 0, 4) == "sand"
+
+
 def test_cave_creusee_terrain_garde():
     """L'air intérieur est distinct de l'air extérieur, et les commandes d'essai couvrent chaque bloc une seule fois."""
     from buildkit.export import creuser_terrain, preparer

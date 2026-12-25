@@ -155,7 +155,7 @@ for s in e.pas(3.5):                               # le long du corps, tous les 
 
 ## Finition
 
-`adoucir(b, ["stone_bricks"])` ajoute dalles et escaliers dans les marches d'une forme courbe : utile sur les petites pièces vues de près. `finir(b, miettes=12)` se met une seule fois, à la fin : retire les miettes flottantes, corrige l'herbe couverte, calcule les raccords.
+`adoucir(b, ["stone_bricks"])` ajoute dalles et escaliers dans les marches d'une forme courbe : utile sur les petites pièces vues de près. `finir(b, miettes=12)` se met une seule fois, à la fin : retire les miettes flottantes, change en pierre le sable et le gravier tout en bas d'un terrain, corrige l'herbe couverte, calcule les raccords.
 
 ## Commandes
 

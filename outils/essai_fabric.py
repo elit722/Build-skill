@@ -173,7 +173,7 @@ def main():
             X, Y, Z = vol.taille
             o = np.array([i * ECART - vol.o[2] - Z + 1, HAUT + vol.o[1], ECART + vol.o[0]])
             monde, etats = lire_monde(s.d / "world", vol.v, o, o + (Z - 1, Y - 1, X - 1))
-            nom = lambda l: np.array([lire_etat(e)[0] for e in l])
+            nom = lambda l: np.array([lire_etat(e)[0].replace("structure_void", "air") for e in l])      # les vides de structure ne sont pas collés
             faux = int((nom(vol.etats)[vol.a].transpose(2, 1, 0)[::-1] != nom(etats)[monde]).sum())
             r.dire("ERREUR" if faux > 50 else "INFO", f"{titre}, tournée d'un quart de tour : {faux} blocs mal placés")
     if a.mod:

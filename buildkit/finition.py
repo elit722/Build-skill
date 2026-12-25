@@ -267,10 +267,22 @@ def cirer(b):
         b.a = t.astype(b.a.dtype)[b.a]
 
 
+def affermir(b):
+    """Tout en bas d'un terrain, le sable devient grès et le gravier pierre : collés au-dessus d'un creux du monde, ils tomberaient."""
+    bas = b.a[:, int(b.a.any((0, 2)).argmax())]
+    if np.count_nonzero(bas) > .9 * np.count_nonzero(b.a.any(1)):      # un asset posé sur un peu de sable garde son sable
+        dur = {"sand": "sandstone", "red_sand": "red_sandstone", "gravel": "stone"}
+        for i, n in enumerate(_lire_tout(b)[0]):
+            n = dur.get(n.removeprefix("suspicious_"), n[:-7] if n.endswith("concrete_powder") else None)
+            if n:
+                bas[bas == i] = b.id(n)
+
+
 def finir(b, miettes=12):
     """À appeler une fois, juste avant l'export."""
     if miettes:
         nettoyer(b, miettes)
+    affermir(b)
     sol_couvert(b)
     cirer(b)
     raccorder(b)
