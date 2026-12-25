@@ -4,6 +4,7 @@
     MINECRAFT_EULA=true python outils/essai_fabric.py 1.21 asset.schem tuile.schem --mod sortie/auberge/1.21/mod exemple:auberge
 
 Un site (couche du bas pleine) se colle avec `//paste`, le reste avec `//paste -a`, comme le ferait une personne.
+Avant la 1.21, chaque fichier est collé deux fois de suite, comme le demandent les guides.
 Une tuile carrée est aussi collée après `//rotate 90`, pour vérifier le décalage d'un bloc annoncé dans les guides.
 --mod range la structure dans un vrai mod (.jar) et demande au jeu de la générer."""
 import argparse
@@ -108,7 +109,7 @@ def main():
                 if f.is_file() and f.relative_to(dossier).parts[0] == "data":
                     z.write(f, f.relative_to(dossier))
 
-    def ordre(commande, motif, delai=600):
+    def ordre(commande, motif, delai=90):
         s.dire(commande)
         l = s.attendre(motif + r"|(?i:does not exist|unknown|you need|invalid|error)", delai)
         if not re.search(motif, l):
@@ -123,7 +124,8 @@ def main():
             if place:
                 ordre(f"//placement world {i * ECART},{HAUT},0", "Now placing")
             ordre(f"schem load essai{i}", "Paste it with")
-            ordre("//paste" + (" -o" if not place else "") + ("" if sites[i] else " -a"), "has been pasted")
+            for _ in range(1 if place else 2):                          # WorldEdit 7.2 pose parfois une plante avant son support : le second collage la remet
+                ordre("//paste" + (" -o" if not place else "") + ("" if sites[i] else " -a"), "has been pasted", 90 + vols[i].a.size // 20000)
             if i in tournes:
                 ordre("//rotate 90", "rotated")
                 ordre(f"//placement world {i * ECART},{HAUT},{ECART}", "Now placing")

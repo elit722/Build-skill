@@ -16,16 +16,21 @@ concurrency:
 
 jobs:
   fabric:
-    name: WorldEdit et Fabric en ${{ matrix.version }}
+    name: WorldEdit et Fabric en ${{ matrix.version }}, ${{ matrix.sujet }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        version: ["1.16.5", "1.20.1", "1.21"]
+        include:
+          - { version: "1.16.5", sujet: courant }
+          - { version: "1.20.1", sujet: courant }
+          - { version: "1.21", sujet: courant }
+          - { version: "1.21", sujet: citadelle }
     env:
       MINECRAFT_EULA: "true"
       V: ${{ matrix.version }}
+      SUJET: ${{ matrix.sujet }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,12 +38,12 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Fabriquer
         run: |
+          if [ $SUJET = citadelle ]; then python -m buildkit fabriquer exemples/citadelle.py --sans-rendu; exit; fi
           python -m buildkit asset corail_main 40 --theme crepuscule --versions $V --sans-rendu
           python -m buildkit asset chaumiere 18 --theme foret --versions $V --sans-rendu
           python -m buildkit prefab hautes_terres crete --batis 1 --versions $V --sans-rendu
           python -m buildkit fabriquer exemples/auberge.py --versions $V --sans-rendu
-          if [ $V = 1.21 ]; then python -m buildkit fabriquer exemples/citadelle.py --sans-rendu; fi
       - name: Coller avec WorldEdit, générer depuis un mod
         run: |
-          mod=""; if [ $V != 1.16.5 ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
+          mod=""; if [ $V != 1.16.5 ] && [ $SUJET = courant ]; then mod="--mod sortie/auberge/$V/mod exemple:auberge"; fi
           python outils/essai_fabric.py $V $(find sortie -name '*.schem' | sort) $mod
