@@ -2,7 +2,7 @@
 
 ## 1. Contrôle local
 
-`python -m buildkit fabriquer` relit chaque fichier et le compare au build, puis vérifie : blocs valides, supports (gravité, lanternes, plantes, portes, échelles), morceaux en l'air, feuilles persistantes, liquides qui couleraient, plus grand mur nu, palette. Rapport : `sortie/<nom>/rapport.txt`.
+`python -m buildkit fabriquer` relit chaque fichier et le compare au build, puis vérifie : blocs valides, supports jugés comme en jeu (gravité, lanternes, plantes, lianes, portes, échelles), morceaux en l'air, feuilles persistantes, liquides qui couleraient, plus grand mur nu, palette. Rapport : `sortie/<nom>/rapport.txt`.
 
 ## 2. Essai en jeu, sur GitHub Actions
 
@@ -31,7 +31,11 @@ Réussite : `blocs posés et relus à l'identique`. Vérifie que l'**empreinte**
 
 On corrige le build, on ne retire pas un contrôle pour obtenir un résultat vert. Le propriétaire du dépôt a accepté l'EULA de Minecraft pour ces tests ; dans un autre dépôt ou sur une autre machine, demande d'abord à la personne concernée.
 
-Limites : rien n'est essayé avec un mod installé, ni avec WorldEdit lui-même. Au-delà de la hauteur du monde ou de 320 blocs de côté en 1.12.2, seule une partie est posée, et le rapport le dit.
+Limites : ces essais posent les blocs par commandes, dans un serveur sans mod. Au-delà de la hauteur du monde ou de 320 blocs de côté en 1.12.2, seule une partie est posée, et le rapport le dit.
+
+### WorldEdit et mod Fabric
+
+Le workflow « Essai Fabric et WorldEdit » (`outils/essai_fabric.py`) colle de vrais `.schem` avec WorldEdit en 1.20.1 et 1.21, compare le monde au fichier bloc par bloc, tourne une tuile, et génère une structure rangée dans un mod. WorldEdit réveille chaque bloc collé : ce qui est mal accroché tombe, alors que l'essai par commandes le laisse passer. Pour coller d'autres fichiers, lance `python outils/essai_fabric.py 1.21 <fichiers.schem>` depuis un workflow. Il se lance quand `buildkit/export.py` change, ou à la main dans l'onglet Actions. Plus ancien : impossible, WorldEdit pour Fabric n'y accepte pas les commandes de la console. Litematica, Forge et NeoForge n'ont jamais été essayés : dis-le à la livraison.
 
 ### Assets, tuiles et cartes
 
@@ -54,7 +58,7 @@ Fichiers : le schematic de chaque version demandée, la planche de rendus, un ou
 
 Mode d'emploi à donner, adapté au cas :
 
-- **WorldEdit** : copier dans `plugins/WorldEdit/schematics/` (Bukkit, Paper) ou `config/worldedit/schematics/` (Fabric, Forge), puis `//schem load <nom>` et `//paste -a`. L'option `-a` laisse le terrain en place ; sans elle, l'air du build creuse autour.
+- **WorldEdit** : copier dans `plugins/WorldEdit/schematics/` (Bukkit, Paper) ou `config/worldedit/schematics/` (Fabric, Forge), puis `//schem load <nom>` et `//paste -a`. L'option `-a` laisse le terrain en place ; sans elle, l'air du build creuse autour. **Avant la 1.21**, coller deux fois de suite au même endroit : WorldEdit 7.2 pose parfois un buisson ou une lanterne avant son support, et le second collage les remet. Quelques hautes herbes peuvent tout de même rester coupées.
 - **Terrain fourni par le build** (tuile, carte, mégabuild) : `//paste` **sans** `-a`, sinon les creux restent pleins. Se placer à la hauteur prévue pour la surface. Au-delà d'un million de blocs, conseiller FastAsyncWorldEdit et une sauvegarde du monde avant de coller.
 - **Pack d'assets** : un fichier par asset, rangé par catégorie, avec `liste.csv` et l'image du catalogue. Conseiller de coller d'abord le catalogue dans un monde plat pour choisir.
 - **Build avec sous-sol** : `-a` laisserait la cave pleine de terre. Livre plutôt `<nom>_enterre.schem` (option `enterre` de `EXPORT`), à coller avec `//paste -m !structure_void` : l'intérieur est creusé, le terrain autour reste.

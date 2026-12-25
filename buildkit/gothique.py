@@ -434,7 +434,7 @@ def rempart(L=12, H=18, epais=4, archeres=True):
         b.boite((0, 6, 0), (0, 9, 0), "air")
         b.boite((0, 6, -1), (0, 9, -1), "black_concrete")
         b.poser(0, H - 5, 1, "lantern[hanging=true]")
-        b.poser(0, H - 4, 1, "polished_diorite_stairs[facing=north,half=top]")
+        b.poser(0, H - 4, 1, "polished_diorite_stairs[facing=north]")           # dessous plat : la lanterne y tient
     return b
 
 

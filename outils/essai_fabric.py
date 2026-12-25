@@ -52,7 +52,7 @@ def modrinth(projet, mc, dossier):
 
 def serveur_fabric(mc, dossier):
     shutil.rmtree(dossier, ignore_errors=True)
-    s = Serveur(mc, dossier, "serveurs")
+    s = Serveur(mc, dossier, "serveurs", memoire="8G")                     # WorldEdit garde en mémoire tout ce qu'il colle
     stable = lambda l: next(x for x in l if x["stable"])["version"]
     chargeur, installeur = stable(_json(f"{FABRIC}/loader")), stable(_json(f"{FABRIC}/installer"))
     s.jar = prendre(f"{FABRIC}/loader/{mc}/{chargeur}/{installeur}/server/jar", s.d / "fabric.jar").resolve()
@@ -72,8 +72,12 @@ def comparer(vol, monde, etats, r, titre, ancien=False):
     paires = {}
     for i, j in zip(att[diff], vu[diff]):
         paires[(rev[i], rev[j])] = paires.get((rev[i], rev[j]), 0) + 1
-    # l'herbe et les lianes vivent pendant l'essai
-    vit = lambda a, b: {lire_etat(a)[0], lire_etat(b)[0]} in ({"grass_block", "dirt"}, {"vine"}, {"vine", "air"})
+
+    def vit(attendu, vu):
+        """L'herbe s'étend ou passe à la terre, une liane pousse : cela arrive pendant l'essai. Une liane qui perd une face reste un défaut."""
+        (na, pa), (nb, pb) = lire_etat(attendu), lire_etat(vu)
+        garde = all(pb.get(f) == "true" for f, q in pa.items() if q == "true")
+        return {na, nb} == {"grass_block", "dirt"} or nb == "vine" and (na == "air" or na == "vine" and garde)
     grave = {k: n for k, n in paires.items() if not vit(*k)}
     # WorldEdit 7.2 pose le haut d'une grande plante avant son pied quand ils sont dans deux tranches de 16 blocs
     hauts = {k: n for k, n in grave.items() if ancien and k[0].endswith("[half=upper]") and k[1] == "air"}
@@ -138,7 +142,8 @@ def main():
             if i in tournes:
                 ordre("//rotate 90", "rotated")
                 ordre(f"//pos1 {i * ECART},{HAUT},{ECART}", "position set to")
-                ordre("//paste", "has been pasted")
+                ordre("//paste", "has been pasted", 90 + vols[i].a.size // 50000)
+            s.dire("//clearhistory")
         if a.mod:
             s.dire(f"execute positioned 0 0 {4 * ECART} run forceload add ~-80 ~-80 ~80 ~80")
             s.jalon()

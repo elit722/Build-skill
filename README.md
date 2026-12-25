@@ -49,6 +49,8 @@ Un asset se colle avec `//paste -a`. Une tuile ou une carte se colle avec `//pas
 
 À chaque changement du moteur, un banc d'essai et les exemples sont posés dans des serveurs Minecraft officiels, puis relus bloc par bloc. Quand seul un build change, seul ce build est essayé.
 
+Un second essai colle de vrais `.schem` avec WorldEdit dans un serveur Fabric (1.20.1 et 1.21), compare le monde au fichier, puis fait générer au jeu une structure rangée dans un mod.
+
 Pour prendre en charge une nouvelle version : onglet **Actions**, « Ajouter une version de Minecraft », puis son numéro.
 
 ## Sources
