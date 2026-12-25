@@ -12,25 +12,30 @@ from .finition import composantes, est_plein
 from .versions import BlocInconnu, forme, lire_etat
 
 GRAVITE = re.compile(r"(^|_)(sand|gravel|anvil|dragon_egg)$|concrete_powder$")
-_SOL = {"grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots", "farmland",
-        "mycelium", "clay"}
+_SOL_ANCIEN = {"grass_block", "dirt", "coarse_dirt", "podzol", "farmland"}                  # avant la 1.17
+_SOL = _SOL_ANCIEN | {"rooted_dirt", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots", "mycelium"}
 _PLANTES = re.compile(r"^(?!potted_)(short_grass|grass|tall_grass|fern|large_fern|dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower"
                       r"|lily_of_the_valley|sunflower|lilac|rose_bush|peony|sweet_berry_bush|bush|firefly_bush|torchflower|pink_petals|wildflowers"
                       r"|azalea|flowering_azalea|.*_tulip|.*_sapling|.*eyeblossom)$")
-_SEC = _SOL | {"sand", "red_sand", "terracotta"} | {f"{c}_terracotta" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
-                                                                              "purple", "blue", "brown", "green", "red", "black")}
+_SEC = {"sand", "red_sand", "terracotta"} | {f"{c}_terracotta" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
+                                                                       "purple", "blue", "brown", "green", "red", "black")}
 _NYLIUM = {"crimson_nylium", "warped_nylium"}
+# ce qu'un bloc à gravité écrase en tombant : ne le porte pas
+ECRASABLES = {"air", "water", "lava", "vine", "glow_lichen", "snow", "short_grass", "grass", "tall_grass", "fern", "large_fern", "dead_bush", "bush", "seagrass", "tall_seagrass",
+              "warped_roots", "crimson_roots", "nether_sprouts", "hanging_roots", "short_dry_grass", "tall_dry_grass", "leaf_litter", "fire", "soul_fire", "light", "structure_void"}
 
 
-def sols(nom):
-    """Blocs sur lesquels la plante `nom` tient, en jeu ; None si elle n'a pas de règle connue."""
+def sols(nom, v=None):
+    """Blocs sur lesquels la plante `nom` tient en jeu, dans la version `v` ; None si elle n'a pas de règle connue."""
+    ancien = v is not None and v.cle < (1, 17)
+    sol = _SOL_ANCIEN if ancien else _SOL
     if nom == "dead_bush":
-        return _SEC
+        return _SEC | (sol - {"grass_block", "farmland"} if ancien else sol)
     if nom in ("red_mushroom", "brown_mushroom"):                # ailleurs, la lumière du jour les fait tomber
         return _NYLIUM | {"podzol", "mycelium"}
     if nom in ("warped_roots", "crimson_roots", "nether_sprouts", "warped_fungus", "crimson_fungus"):
-        return _SOL | _NYLIUM | {"soul_soil"}
-    return _SOL if _PLANTES.match(nom) else None
+        return sol | _NYLIUM | {"soul_soil"}
+    return sol if _PLANTES.match(nom) else None
 
 
 class Rapport(list):
@@ -116,7 +121,7 @@ def sans_support(b, au_sol=None):
     va["down"] = va["down"] | au_sol
     vq["down"] = vq["down"] | au_sol
     vf["down"] = vf["down"] | au_sol
-    r.append(("blocs à gravité sans support, ils tomberaient", sel(lambda n, p: GRAVITE.search(n)) & ~vq["down"]))
+    r.append(("blocs à gravité sans support, ils tomberaient", sel(lambda n, p: GRAVITE.search(n)) & ~(vq["down"] & ~_voisins(sel(lambda n, p: n in ECRASABLES))["down"] | au_sol)))
     regles = [
         ("lanternes", lambda n, p: n.endswith("lantern") and "hanging" in p and p["hanging"] == "false", vf["down"]),
         ("lanternes suspendues", lambda n, p: p.get("hanging") == "true" and n.endswith("lantern"),
@@ -128,13 +133,13 @@ def sans_support(b, au_sol=None):
         ("portes, haut", lambda n, p: forme(n) == "door" and p["half"] == "upper", _voisins(sel(lambda n, p: forme(n) == "door" and p["half"] == "lower"))["down"]),
         ("plaques et rails", lambda n, p: forme(n) == "pressure_plate" or n.endswith("rail"), va["down"]),
         ("neige en couche", lambda n, p: n == "snow", va["down"] | _voisins(sel(lambda n, p: forme(n) == "leaves"))["down"]),
-        ("plantes", lambda n, p: _PLANTES.match(n) and p.get("half") != "upper", _voisins(np.isin(noms, list(_SOL))[a])["down"] | au_sol),
+        ("plantes", lambda n, p: _PLANTES.match(n) and p.get("half") != "upper", _voisins(np.isin(noms, list(sols("poppy", b.v)))[a])["down"] | au_sol),
         ("plantes doubles, haut", lambda n, p: _PLANTES.match(n) and p.get("half") == "upper",
          _voisins(sel(lambda n, p: _PLANTES.match(n) and p.get("half") == "lower"))["down"]),
     ]
     for plante in ("dead_bush", "red_mushroom", "brown_mushroom", "warped_roots", "crimson_roots", "nether_sprouts", "warped_fungus", "crimson_fungus"):
         if plante in noms:
-            regles.append((plante, lambda n, p, q=plante: n == q, _voisins(np.isin(noms, list(sols(plante)))[a])["down"] | au_sol))
+            regles.append((plante, lambda n, p, q=plante: n == q, _voisins(np.isin(noms, list(sols(plante, b.v)))[a])["down"] | au_sol))
     r += [(f"{nom} sans support", sel(f) & ~ok) for nom, f, ok in regles]
     if "vine" in noms:
         occupe, tient = _voisins(sel(lambda n, p: n not in ("air", "water", "vine") and not _PLANTES.match(n))), np.zeros(a.shape, bool)

@@ -111,6 +111,8 @@ def ecrire_etat(nom, props=None, espace=False):
 
 
 def forme(nom):
+    if nom in ("sea_lantern", "jack_o_lantern"):          # des cubes, malgré leur nom
+        return "cube"
     for f in FORMES:
         if nom == f or nom.endswith("_" + f):
             return f
@@ -266,7 +268,8 @@ class Version:
             return sum(poids.get(k, 1) for k, v in c[2].items() if props.get(k) == v)
         if nom in ("sunflower", "lilac", "rose_bush", "peony", "tall_grass", "large_fern") and props.get("half") == "upper":
             return 175, 10                             # la moitié haute ne garde pas l'espèce
-        i, d, _ = max(_ids_1_12()[nom], key=lambda c: (note(c), -c[0], -c[1]))
+        # à égalité : l'eau et la lave au repos (sinon tout un lac se recalcule au collage), le buisson du désert (31:0 ne tient que sur l'herbe)
+        i, d, _ = max(_ids_1_12()[nom], key=lambda c: (note(c), c[0] in (9, 11, 32), -c[0], -c[1]))
         return i, d
 
 

@@ -69,8 +69,14 @@ def preparer(b, version_mc=None):
     for i, d in teints.items():
         be.update({tuple(map(int, q)): d for q in np.argwhere(a == i)})
     vol = Volume(a.astype(np.int32), etats, lo + b.o, v, be, remp, b.mods)
-    if remp or not v.aplatie:
-        _purger(vol, Volume(a, b.etats, lo + b.o, v))
+    if v.cle < (1, 17):                                 # un buisson mort n'y tient pas sur l'herbe : sa motte devient de la terre nue
+        n = np.array([lire_etat(e)[0] for e in etats])
+        m = np.isin(n, ("grass_block", "farmland"))[vol.a[:, :-1]] & (n == "dead_bush")[vol.a[:, 1:]]
+        if m.any():
+            etats.append("coarse_dirt")
+            vol.a[:, :-1][m] = len(etats) - 1
+    if remp or v.cle < (1, 17):
+        _purger(vol, Volume(a, b.etats, lo + b.o, b.v))
     if v.aplatie and v.cle < (1, 16):                   # avant la 1.16, un muret garde son poteau dès qu'un bloc est posé dessus
         bas = [i for i, e in enumerate(etats) if forme(lire_etat(e)[0]) == "wall" and lire_etat(e)[1].get("up") == "false"]
         if bas:

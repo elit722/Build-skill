@@ -168,6 +168,20 @@ def test_anciennes_versions():
     assert any(z == "air" for _, z in vol.remplaces), "les pousses du nylium ont disparu"
 
 
+def test_buisson_mort_et_eau_en_1_12():
+    """Le buisson mort garde un sol qui le tient ; l'eau arrive au repos, sinon tout le lac se recalcule au collage."""
+    from buildkit.export import preparer
+    b = Build("x", (0, 3), (0, 1), (0, 0))
+    for x, sol in enumerate(("grass_block", "orange_terracotta", "mycelium", "stone")):
+        b.poser(x, 0, 0, sol)
+        b.poser(x, 1, 0, ("dead_bush", "dead_bush", "poppy", "water")[x])
+    for vmc, reste in (("1.21", "poppy"), ("1.16.5", "air"), ("1.12.2", "air")):
+        vol = preparer(b, vmc)
+        assert vol.etats[vol.a[0, 0, 0]].startswith("grass_block" if vmc == "1.21" else "coarse_dirt")
+        assert [vol.etats[i] for i in vol.a[:3, 1, 0]] == ["dead_bush", "dead_bush", reste]
+    assert [vol.v.id_numerique(vol.etats[i]) for i in vol.a[[0, 1, 3], 1, 0]] == [(32, 0), (32, 0), (9, 0)]
+
+
 def test_banniere_et_lit_en_1_12():
     """La couleur est rangée à côté du bloc, l'orientation dans sa donnée."""
     from buildkit.export import preparer

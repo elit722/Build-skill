@@ -71,7 +71,7 @@ def raccorder(b):
         n, p = etat(v)
         g = "bars" if n == "iron_bars" else forme(n)
         if est_plein(n) or (g == "slab" and p.get("type") == "double"):
-            return not n.endswith(("shulker_box", "pumpkin", "melon"))
+            return not n.endswith(("shulker_box", "pumpkin", "melon", "jack_o_lantern"))
         if g == "stairs":
             dos = p["facing"]                        # le dos est plein, et un second côté dans un angle rentrant
             cote = {"inner_left": GAUCHE[dos], "inner_right": OPPOSE[GAUCHE[dos]]}.get(p["shape"])
@@ -225,8 +225,13 @@ def nettoyer(b, taille_min=12):
 
 def purger(b, tours=6):
     """Retire ce que le jeu ferait tomber : plantes, lanternes, échelles, bannières, lits ou sable sans appui. À passer après une ruine."""
-    from .controle import sans_support
-    n = 0
+    from .controle import ECRASABLES, GRAVITE, sans_support
+    noms, n = _lire_tout(b)[0], 0
+    lourd, mou = np.array([bool(GRAVITE.search(q)) for q in noms]), np.array([q in ECRASABLES and q not in ("air", "water", "lava") for q in noms])
+    if lourd.any() and mou.any():                          # le sable posé sur une liane l'écrase, au lieu de disparaître avec elle
+        for y in range(b.dim[1] - 2, -1, -1):
+            m = lourd[b.a[:, y + 1]] & mou[b.a[:, y]]
+            b.a[:, y][m] = b.a[:, y + 1][m]
     for _ in range(tours):
         r = sans_support(b)
         if not r:
@@ -238,19 +243,17 @@ def purger(b, tours=6):
 
 
 def sol_couvert(b):
-    """L'herbe sous un bloc opaque devient de la terre, comme en jeu."""
+    """L'herbe sous un bloc opaque devient de la terre, un chemin aussi dès qu'on pose dessus autre chose qu'un petit objet, comme en jeu."""
     noms, props = _lire_tout(b)
     ferme = np.array([est_plein(n) or forme(n) == "slab" and p.get("type") != "top" or forme(n) == "stairs" and p.get("half") == "bottom" for n, p in zip(noms, props)])
-    dessous = np.zeros(b.a.shape, bool)
-    dessous[:, :-1] = ferme[b.a[:, 1:]]
-    neuf = {"warped_nylium": "warped_wart_block", "crimson_nylium": "nether_wart_block", **dict.fromkeys(("grass_block", "podzol", "mycelium", "dirt_path"), "dirt")}
-    t = np.arange(len(noms))
-    for i, n in enumerate(noms):
-        if n in neuf:
-            t[i] = b.id(neuf[n])
-    m = dessous & (t != np.arange(len(t)))[b.a]
+    pose = ferme | np.array([forme(n) in ("slab", "stairs", "wall", "fence", "trapdoor", "door", "chest") for n in noms])
+    neuf = {"warped_nylium": "warped_wart_block", "crimson_nylium": "nether_wart_block", **dict.fromkeys(("grass_block", "podzol", "mycelium", "dirt_path", "farmland"), "dirt")}
+    chemin = ("dirt_path", "farmland")
+    sol, haut = b.a[:, :-1], b.a[:, 1:]
+    m = np.isin(noms, [n for n in neuf if n not in chemin])[sol] & ferme[haut] | np.isin(noms, chemin)[sol] & pose[haut]
     if m.any():
-        b.a[m] = t[b.a[m]]
+        t = np.array([b.id(neuf.get(n, "air")) for n in noms])
+        sol[m] = t[sol[m]]
 
 
 def cirer(b):

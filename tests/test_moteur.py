@@ -287,6 +287,20 @@ def test_muret_contre_un_angle_et_sous_des_feuilles():
     assert "north=tall" in b.lire(4, 0, 4) and "south=low" in b.lire(4, 0, 3)
 
 
+def test_sable_sur_une_liane():
+    """Une liane ne porte pas le sable : le contrôle le dit, et la purge remplit au lieu de laisser la colonne tomber."""
+    from buildkit.controle import sans_support
+    from buildkit.finition import purger
+    b = Build("x", (0, 1), (0, 4), (0, 1))
+    b.boite((0, 0, 0), (1, 0, 1), "stone")
+    b.boite((0, 1, 0), (0, 4, 0), "stone")
+    b.boite((1, 1, 0), (1, 2, 0), "vine[west=true]")
+    b.boite((1, 3, 0), (1, 4, 0), "sand")
+    assert [int(m.sum()) for t, m in sans_support(b) if "gravité" in t] == [1]
+    purger(b)
+    assert [b.nom_en(1, y, 0) for y in range(1, 5)] == ["sand"] * 4 and not sans_support(b)
+
+
 def test_finition_durable():
     """Ce qui change tout seul en jeu est figé : cuivre ciré, nylium et herbe à l'abri remplacés."""
     b = Build("x", (0, 5), (0, 2), (0, 0))
