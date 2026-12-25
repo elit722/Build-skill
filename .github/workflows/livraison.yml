@@ -1,0 +1,51 @@
+name: Collage WorldEdit des fichiers livrés
+
+# Branche temporaire : refabrique chaque fichier livré et le colle avec WorldEdit en 1.21. EULA accepté par le propriétaire du dépôt (voir verifier.yml).
+on:
+  push:
+    branches: ["essai/livraison"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livraison-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coller:
+    name: ${{ matrix.nom }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: "packs 1", faire: "B pack arbres champignons --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "packs 2", faire: "B pack cristaux_et_coraux roches plantes_et_fossiles --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "packs 3", faire: "B pack ruines_et_portails temples --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "packs 4", faire: "B pack statues creatures_et_iles_du_ciel --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "packs 5", faire: "B pack maisons maisons_abandonnees camps_orques_et_arenes --sortie sortie/packs", quoi: "*_catalogue.schem" }
+          - { nom: "tuiles foret_geante", faire: "B prefab foret_geante --sortie sortie/t & B prefab foret_geante --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
+          - { nom: "tuiles recif_onirique", faire: "B prefab recif_onirique --sortie sortie/t & B prefab recif_onirique --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
+          - { nom: "tuiles hautes_terres", faire: "B prefab hautes_terres --sortie sortie/t & B prefab hautes_terres --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
+          - { nom: "tuiles jungle_abyssale", faire: "B prefab jungle_abyssale --sortie sortie/t & B prefab jungle_abyssale --batis 1 --sortie sortie/t; wait", quoi: "*.schem" }
+          - { nom: "cartes foret et recif", faire: "B carte foret_geante 240 240 --graine 2 --sortie sortie/c & B carte recif_onirique 240 240 --graine 2 --sortie sortie/c; wait", quoi: "*.schem" }
+          - { nom: "cartes terres et jungle", faire: "B carte hautes_terres 240 240 --graine 3 --sortie sortie/c & B carte jungle_abyssale 240 240 --graine 2 --sortie sortie/c; wait", quoi: "*.schem" }
+          - { nom: "citadelle", faire: "B fabriquer exemples/citadelle.py", quoi: "citadelle.schem" }
+          - { nom: "exemples", faire: "for e in dragon_oriental auberge chateau_japonais dirigeable tour_cyberpunk canyon; do B fabriquer exemples/$e.py --versions 1.21; done", quoi: "*.schem" }
+    env:
+      MINECRAFT_EULA: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Fabriquer
+        run: |
+          B() { python -W ignore -m buildkit "$@" --sans-rendu; }
+          ${{ matrix.faire }}
+      - name: Empreintes
+        run: find sortie -name '${{ matrix.quoi }}' | sort | while read f; do echo "SCHEM $(basename $f) $(gzip -dc $f | sha256sum | cut -c1-12)"; done
+      - name: Coller
+        run: python -u outils/essai_fabric.py 1.21 $(find sortie -name '${{ matrix.quoi }}' | sort)
